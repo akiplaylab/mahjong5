@@ -1,0 +1,29 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import type { Plugin } from 'vite'
+
+export function offline(): Plugin {
+  return {
+    name: 'mahjong5-offline',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      async handler(_options, bundle) {
+        const base = this.environment.config.base
+        const assets = Object.keys(bundle).sort().map(path => {
+          const output = bundle[path]
+          const content = output.type === 'asset' ? output.source : output.code
+          return [path, createHash('sha256').update(content).digest('hex')]
+        })
+        const worker = await readFile(new URL('./service-worker.js', import.meta.url), 'utf8')
+        const manifest = JSON.stringify({ base, assets })
+        const revision = createHash('sha256').update(manifest).update(worker).digest('hex')
+        this.emitFile({
+          type: 'asset', fileName: 'service-worker.js',
+          source: `const build = ${manifest}\nconst revision = ${JSON.stringify(revision)}\n${worker}`,
+        })
+      },
+    },
+  }
+}

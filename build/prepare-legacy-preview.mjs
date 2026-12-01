@@ -1,4 +1,4 @@
-import { copyFile, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const directory = process.argv[2]
@@ -15,6 +15,10 @@ if (!manifest.scripts?.['build:test']) {
   }
   await writeFile(entry, source.replace(storageCalls, `localStorage.$1('mahjong5.test.pr-${pr}.'`))
   await copyFile(new URL('../vite.config.ts', import.meta.url), join(directory, 'vite.config.ts'))
+  await mkdir(join(directory, 'build'), { recursive: true })
+  for (const file of ['offline.ts', 'service-worker.js']) {
+    await copyFile(new URL(file, import.meta.url), join(directory, 'build', file))
+  }
   manifest.scripts['build:test'] = 'tsc --noEmit && vite build --mode pages-test'
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
 }
