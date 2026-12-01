@@ -10,6 +10,7 @@ export type WinResult = Win & {
 }
 export type Round = {
   wall: Tile[]
+  includeChun: boolean
   remainingDraws: number
   hand: Tile[]
   drawn: Tile | undefined
@@ -19,11 +20,15 @@ export type Round = {
 }
 
 export const defaultDrawLimit = 5
-export const drawLimits = [5, 10, 15, 20, 32] as const
+export const drawLimits = [5, 10, 15, 20, 'all'] as const
 export type DrawLimit = typeof drawLimits[number]
+export const chunRank = 37
+const numberRanks = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+const ranksWithChun = [...numberRanks, chunRank]
 
-export function makeWall(random = Math.random): Tile[] {
-  const wall = Array.from({ length: 36 }, (_, id) => ({ id, rank: Math.floor(id / 4) + 1 }))
+export function makeWall(random = Math.random, includeChun = true): Tile[] {
+  const ranks = includeChun ? ranksWithChun : numberRanks
+  const wall = Array.from({ length: ranks.length * 4 }, (_, id) => ({ id, rank: ranks[Math.floor(id / 4)] }))
   for (let i = wall.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     const tile = wall[i]
@@ -42,7 +47,7 @@ export function held(round: Round) {
 }
 
 function isMeld([a, b, c]: Tile[]) {
-  return a.rank === c.rank || (a.rank + 1 === b.rank && b.rank + 1 === c.rank)
+  return a.rank === c.rank || (c.rank <= 9 && a.rank + 1 === b.rank && b.rank + 1 === c.rank)
 }
 
 export function findWin(tiles: Tile[]): Win | undefined {
@@ -60,10 +65,10 @@ export function findWin(tiles: Tile[]): Win | undefined {
   }
 }
 
-export function findWaits(hand: readonly Tile[]): number[] {
+export function findWaits(hand: readonly Tile[], includeChun: boolean): number[] {
   if (hand.length !== 4) return []
   const waits: number[] = []
-  for (let rank = 1; rank <= 9; rank++) {
+  for (const rank of includeChun ? ranksWithChun : numberRanks) {
     if (hand.filter(tile => tile.rank === rank).length === 4) continue
     if (findWin([...hand, { id: -1, rank }])) waits.push(rank)
   }
@@ -103,7 +108,7 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
   }
 
   const triplet = win.meld.tiles.every(tile => tile.rank === win.meld.tiles[0].rank)
-  const tanyao = tiles.every(tile => !terminal(tile))
+  const tanyao = tiles.every(tile => tile.rank >= 2 && tile.rank <= 8)
   const junchan = !triplet && win.meld.tiles.some(terminal) && win.pair.tiles.every(terminal)
   const yaku = [menzenTsumo]
   if (junchan) yaku.push('純全帯么九')
@@ -113,20 +118,21 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
   return { ...win, yaku, han, celebration: han }
 }
 
-function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number): Round {
+function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number, includeChun: boolean): Round {
   if (remainingDraws === 0) {
-    return { hand, wall, discards, remainingDraws, drawn: undefined, win: undefined, phase: 'draw' }
+    return { hand, wall, discards, remainingDraws, includeChun, drawn: undefined, win: undefined, phase: 'draw' }
   }
   const [drawn, ...remaining] = wall
   const groups = findWin([...hand, drawn])
   const win = groups && scoreWin(groups, discards.length === 0)
-  return { hand, drawn, wall: remaining, discards, win, remainingDraws: remainingDraws - 1,
+  return { hand, drawn, wall: remaining, discards, win, includeChun, remainingDraws: remainingDraws - 1,
     phase: win ? 'won' : 'playing' }
 }
 
 export function startRound(wall = makeWall(), drawLimit: DrawLimit = defaultDrawLimit) {
   const remaining = wall.slice(4)
-  return draw(sorted(wall.slice(0, 4)), remaining, [], Math.min(drawLimit, remaining.length))
+  const remainingDraws = drawLimit === 'all' ? remaining.length : Math.min(drawLimit, remaining.length)
+  return draw(sorted(wall.slice(0, 4)), remaining, [], remainingDraws, wall.some(tile => tile.rank === chunRank))
 }
 
 export function discard(round: Round, id: number): Round {
@@ -139,5 +145,6 @@ export function discard(round: Round, id: number): Round {
     round.wall,
     [...round.discards, tile],
     round.remainingDraws,
+    round.includeChun,
   )
 }

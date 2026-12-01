@@ -63,9 +63,9 @@ function waitStatus(page, status = ready) {
 async function useWalls(context, walls) {
   await context.addInitScript(walls => {
     const swaps = walls.flatMap(ids => {
-      const wall = [...ids, ...Array.from({ length: 36 }, (_, id) => id).filter(id => !ids.includes(id))]
+      const wall = [...ids, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !ids.includes(id))]
       const randomValues = []
-      for (let i = 35; i > 0; i--) {
+      for (let i = wall.length - 1; i > 0; i--) {
         randomValues.push((wall[i] + .5) / (i + 1))
         const removed = wall[i]
         for (let j = 0; j < i; j++) if (wall[j] === i) wall[j] = removed
@@ -210,18 +210,84 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
 }))
 
-test('保存済みのツモ上限を維持し、不正な設定は 5 回として扱う', () => fresh(async (context, page) => {
+test('字牌とツモ上限を復元し、旧設定の 32 回を最後までとして扱う', () => fresh(async (context, page) => {
   await context.addInitScript(() => { Math.random = () => .999 })
   await page.goto(origin + production)
   await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
-  for (const [saved, remaining] of [['10', '9'], ['invalid', '4']]) {
-    await page.evaluate(value => localStorage.setItem('mahjong5.drawLimit', value), saved)
+  for (const [saved, honorTiles, remaining] of [
+    ['5', 'none', '4'], ['10', 'none', '9'], ['15', 'chun', '14'], ['20', 'chun', '19'],
+    ['32', 'invalid', '35'], ['32', 'none', '31'], ['all', 'chun', '35'], ['invalid', 'invalid', '4'],
+  ]) {
+    await page.evaluate(([saved, honorTiles]) => {
+      localStorage.setItem('mahjong5.drawLimit', saved)
+      localStorage.setItem('mahjong5.honorTiles', honorTiles)
+    }, [saved, honorTiles])
     await page.reload()
+    const pair = honorTiles === 'none' ? '五萬' : '中'
+    assert.deepEqual(await page.locator('#home-tiles .tile').evaluateAll(tiles =>
+      tiles.map(tile => tile.getAttribute('aria-label'))), ['二萬', '三萬', '四萬', pair, pair])
+    await page.click('#open-settings')
+    const limitLabel = saved === '32' || saved === 'all' ? '最後まで' : `${saved === 'invalid' ? 5 : saved} 回`
+    assert.ok(await page.getByLabel(limitLabel, { exact: true }).isChecked())
+    await page.keyboard.press('Escape')
     await page.click('#play')
     assert.equal(await page.locator('#remaining').textContent(), remaining)
     assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), saved)
   }
+}))
+
+test('オフラインで中の設定と表示を切り替え、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
+  const first = [4, 8, 16, 36, 37]
+  const wall = [...first, ...Array.from({ length: 40 }, (_, id) => id)
+    .filter(id => !first.includes(id) && id !== 12), 12]
+  await useWalls(context, [wall, [4, 8, 12, 36, 37]])
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await context.setOffline(true)
+  const pair = page.locator('#home-tiles .tile').last()
+  const honorTiles = page.locator('#honor-tiles-field')
+  const drawn = page.locator('#hand button.drawn')
+  assert.equal(await pair.getAttribute('aria-label'), '中')
+  await page.click('#open-settings')
+  await page.getByLabel('なし', { exact: true }).check()
+  assert.equal(await pair.getAttribute('aria-label'), '五萬')
+  await page.reload()
+  assert.equal(await pair.getAttribute('aria-label'), '五萬')
+  await page.click('#open-settings')
+  await page.getByLabel('中あり', { exact: true }).check()
+  assert.match(await pair.locator('img').getAttribute('src'), /\/assets\/ji7-/)
+  await page.getByLabel('最後まで', { exact: true }).check()
+  await page.keyboard.press('Escape')
+
+  await page.click('#play')
+  assert.equal(await page.locator('#remaining').textContent(), '35')
+  assert.equal(await drawn.getAttribute('aria-label'), '中を捨てる')
+  await drawn.click()
+  await page.click('#open-settings')
+  assert.ok(await honorTiles.isHidden())
+  assert.ok(await honorTiles.locator('input').first().isDisabled())
+  assert.ok(await page.locator('#draw-limit input').first().isDisabled())
+  await page.getByLabel('索子').check()
+  assert.match(await page.locator('#discards img').first().getAttribute('src'), /\/assets\/ji7-/)
+  assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou2-/)
+  await page.keyboard.press('Escape')
+  for (let i = 1; i < 35; i++) await drawn.click()
+  assert.equal(await page.locator('#remaining').textContent(), '0')
+  await page.getByRole('button', { name: '五索を捨てる', exact: true }).click()
+  assert.equal(await page.locator('#discards .tile').count(), 36)
+  assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
+  assert.equal(await page.locator('#wait-tiles .tile').getAttribute('aria-label'), '中')
+  assert.match(await page.locator('#wait-tiles img').getAttribute('src'), /\/assets\/ji7-/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
+  await page.click('#again')
+  assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+  await page.click('#return-home')
+  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), 'all')
+  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.honorTiles')), 'chun')
 }))
 
 test('タブレット幅で設定とフォーカスを切り替え、途中終了・天和・最後のツモからホームへ戻れる', () => fresh(async (context, page) => {
@@ -355,6 +421,8 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
     localStorage.setItem('mahjong5.test.pr-12.wins', '17')
     localStorage.setItem('mahjong5.tileSuit', 'pin')
     localStorage.setItem('mahjong5.test.pr-12.tileSuit', 'sou')
+    localStorage.setItem('mahjong5.honorTiles', 'none')
+    localStorage.setItem('mahjong5.test.pr-12.honorTiles', 'chun')
     Math.random = () => .999
   })
   await page.goto(origin + production)
@@ -363,11 +431,14 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   await previewPage.goto(origin + preview)
   await waitStatus(previewPage)
   await context.setOffline(true)
-  for (const [tab, base, wins, suit] of [[page, production, '41', 'pin'], [previewPage, preview, '17', 'sou']]) {
+  for (const [tab, base, wins, suit, pair] of [
+    [page, production, '41', 'pin', '五筒'], [previewPage, preview, '17', 'sou', '中'],
+  ]) {
     await tab.reload()
     assert.equal(await tab.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + base + 'service-worker.js')
     assert.equal(await tab.locator('#home-wins').textContent(), wins)
     assert.ok((await tab.locator('#home-tiles img').first().getAttribute('src')).startsWith(`${base}assets/${suit}`))
+    assert.equal(await tab.locator('#home-tiles .tile').last().getAttribute('aria-label'), pair)
   }
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 2)

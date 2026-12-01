@@ -1,7 +1,7 @@
 import './style.css'
 import { muteAudio, play, playWin, stopAudio, unlockAudio } from './audio'
-import { completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, menzenTsumo, startRound } from './game'
-import type { Group, Round } from './game'
+import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, makeWall, menzenTsumo, startRound } from './game'
+import type { DrawLimit, Group, Round } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -9,6 +9,7 @@ const discards = document.querySelector<HTMLDivElement>('#discards')!
 const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
 const homeWins = document.querySelector('#home-wins')!
+const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
 const game = document.querySelector<HTMLElement>('#game')!
 const playButton = document.querySelector<HTMLButtonElement>('#play')!
@@ -23,6 +24,7 @@ const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
+const honorTilesField = document.querySelector<HTMLFieldSetElement>('#honor-tiles-field')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
   { id: 'man', label: '萬子', suffix: '萬' },
@@ -32,6 +34,7 @@ const tileSuits = [
 const tileImages = import.meta.glob<string>('./tiles/*.svg', {
   eager: true, query: '?url', import: 'default',
 })
+const chunImage = tileImages['./tiles/ji7.svg']
 const storagePrefix = import.meta.env.MODE === 'pages-test'
   ? `mahjong5.test.pr-${import.meta.env.VITE_TEST_PR || 'local'}.`
   : 'mahjong5.'
@@ -47,8 +50,11 @@ function save(key: string, value: string) {
 let totalWins = Number(read('wins'))
 if (!Number.isSafeInteger(totalWins) || totalWins < 0) totalWins = 0
 let soundOn = read('sound') !== 'off'
-let drawLimit = drawLimits.find(limit => String(limit) === read('drawLimit')) ?? defaultDrawLimit
+const savedDrawLimit = read('drawLimit')
+let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
+  : drawLimits.find(limit => String(limit) === savedDrawLimit) ?? defaultDrawLimit
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
+let honorTiles = read('honorTiles') === 'none' ? 'none' : 'chun'
 let round: Round | undefined
 let winBurstCleanup: number | undefined
 const discardFlights = new Map<Animation, () => void>()
@@ -76,9 +82,9 @@ function renderSetting<T>(
 }
 
 function updateTileFace(face: HTMLElement, image: HTMLImageElement, rank: number) {
-  const name = numerals[rank - 1] + tileSuit.suffix
+  const name = rank === chunRank ? '中' : numerals[rank - 1] + tileSuit.suffix
   face.setAttribute('aria-label', face instanceof HTMLButtonElement ? name + 'を捨てる' : name)
-  image.src = tileImages[`./tiles/${tileSuit.id}${rank}.svg`]
+  image.src = rank === chunRank ? chunImage : tileImages[`./tiles/${tileSuit.id}${rank}.svg`]
 }
 
 function tileFace(rank: number, id?: number, interactive = false) {
@@ -97,6 +103,11 @@ function tileFace(rank: number, id?: number, interactive = false) {
   updateTileFace(face, image, rank)
   face.append(image)
   return face
+}
+
+function renderHomeTiles() {
+  const pairRank = honorTiles === 'chun' ? chunRank : 5
+  homeTiles.replaceChildren(...[2, 3, 4, pairRank, pairRank].map(rank => tileFace(rank)))
 }
 
 function renderHand(round: Round, newGroups: Group[]) {
@@ -164,7 +175,7 @@ function renderWins() {
 
 function showRound(round: Round, previousGroups: Map<string, Group>, delay: number) {
   const isDraw = round.phase === 'draw'
-  const waitRanks = isDraw ? findWaits(round.hand) : []
+  const waitRanks = isDraw ? findWaits(round.hand, round.includeChun) : []
   const tenpai = waitRanks.length > 0
   const newGroups = isDraw ? [] : [...completedGroups(held(round))]
     .filter(([key]) => !previousGroups.has(key)).map(([, group]) => group)
@@ -205,6 +216,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
 
 function clearRound() {
   round = undefined
+  updateRoundSettings()
   stopAudio()
   for (const [flight, cleanup] of discardFlights) {
     flight.cancel()
@@ -225,7 +237,8 @@ function clearRound() {
 function newRound() {
   clearRound()
   if (soundOn) unlockAudio()
-  round = startRound(undefined, drawLimit)
+  round = startRound(makeWall(Math.random, honorTiles === 'chun'), drawLimit)
+  updateRoundSettings()
   showRound(round, new Map(), 0)
 }
 
@@ -305,7 +318,8 @@ again.addEventListener('click', () => {
   focusRound()
 })
 
-renderSetting('draw-limit', drawLimits, drawLimit, limit => `${limit} 回`, selected => {
+renderSetting('draw-limit', drawLimits, drawLimit, limit => limit === 'all' ? '最後まで' : `${limit} 回`, selected => {
+  if (round) return
   drawLimit = selected
   save('drawLimit', String(drawLimit))
 })
@@ -320,8 +334,25 @@ renderSetting('tile-suit', tileSuits, tileSuit, suit => {
   tileSuit = selected
   save('tileSuit', tileSuit.id)
   for (const face of document.querySelectorAll<HTMLElement>('.tile[data-rank]')) {
+    if (homeTiles.contains(face)) continue
     updateTileFace(face, face.querySelector('img')!, Number(face.dataset.rank))
   }
+  renderHomeTiles()
+})
+
+renderSetting('honor-tiles', ['none', 'chun'] as const, honorTiles, option => {
+  if (option === 'none') return 'なし'
+  const label = document.createDocumentFragment()
+  const image = document.createElement('img')
+  image.src = chunImage
+  image.alt = ''
+  label.append(image, '中あり')
+  return label
+}, selected => {
+  if (round) return
+  honorTiles = selected
+  save('honorTiles', honorTiles)
+  renderHomeTiles()
 })
 
 renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF', enabled => {
@@ -331,11 +362,14 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   else muteAudio()
 })
 
-openSettings.addEventListener('click', () => {
-  drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
-  settings.showModal()
-})
+function updateRoundSettings() {
+  for (const field of [drawLimitField, honorTilesField]) {
+    field.hidden = field.disabled = Boolean(round)
+  }
+}
+
+openSettings.addEventListener('click', () => settings.showModal())
 settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
-document.querySelector('#home-tiles')!.replaceChildren(...[2, 3, 4, 5, 5].map(rank => tileFace(rank)))
+renderHomeTiles()
 renderWins()
 prepareOffline()
