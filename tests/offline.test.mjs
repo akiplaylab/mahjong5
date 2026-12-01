@@ -7,7 +7,7 @@ import { build } from 'vite'
 const production = '/mahjong5/'
 const preview = '/mahjong5/test/pr-12/'
 const contentTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }
-const ready = 'オフラインで遊べます'
+const ready = 'オフラインでも遊べます'
 let browser, server, origin, original, updated, previewFiles, productionFiles, failedAsset
 
 async function files(mode, plugins = []) {
@@ -128,10 +128,15 @@ test('不正な応答では準備が完了せず、オンライン復帰時に�
   assert.deepEqual(await page.evaluate(() => caches.keys()), [])
   await page.click('#open-settings')
   assert.ok(await page.locator('#offline-retry').isVisible())
+  const readyIcon = page.locator('#offline-ready-icon')
+  assert.ok(await readyIcon.isHidden())
   await context.setOffline(true)
   failedAsset = undefined
   await context.setOffline(false)
   await waitStatus(page)
+  assert.equal(await readyIcon.count(), 1)
+  assert.ok(await readyIcon.isVisible())
+  assert.ok(await page.locator('#offline-retry').isHidden())
 }))
 
 test('更新中の切断で旧版を維持し、再取得した更新はプレイ終了後に有効になる', () => fresh(async (context, page) => {
