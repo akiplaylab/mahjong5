@@ -101,7 +101,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   height: 38px;
   object-fit: contain;
 }
-.settings-field p { margin: 6px 0 0; color: #4e5952; font-size: .875rem; }
+#honor-tiles img { width: 24px; height: 32px; object-fit: contain; }
 #offline {
   margin-top: 16px;
   padding-top: 12px;
@@ -134,7 +134,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 .discards {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 38px));
+  grid-template-columns: repeat(12, minmax(0, 38px));
   grid-template-rows: repeat(3, auto);
   grid-auto-rows: auto;
   min-height: 163px;
@@ -287,7 +287,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 @media (max-width: 520px) {
   .discards {
-    grid-template-columns: repeat(8, minmax(0, 33px));
+    grid-template-columns: repeat(9, minmax(0, 33px));
     grid-template-rows: repeat(4, auto);
     min-height: 191px;
   }

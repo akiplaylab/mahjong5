@@ -1,18 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+import { chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
 
 const tiles = ranks => ranks.map((rank, id) => ({ id, rank }))
 
 test('wall contains four copies of each rank with distinct identities and is shuffled', () => {
-  const wall = makeWall(() => 0)
-  assert.equal(wall.length, 36)
-  assert.equal(new Set(wall.map(tile => tile.id)).size, 36)
-  for (let rank = 1; rank <= 9; rank++) {
-    assert.equal(wall.filter(tile => tile.rank === rank).length, 4)
+  for (const includeChun of [false, true]) {
+    const wall = makeWall(() => 0, includeChun)
+    const size = includeChun ? 40 : 36
+    assert.equal(wall.length, size)
+    for (let rank = 1; rank <= 9; rank++) {
+      assert.equal(wall.filter(tile => tile.rank === rank).length, 4)
+    }
+    assert.equal(wall.filter(tile => tile.rank === chunRank).length, includeChun ? 4 : 0)
+    assert.deepEqual(wall.map(tile => tile.id), [...Array.from({ length: size - 1 }, (_, i) => i + 1), 0])
+    assert.equal(startRound(wall).wall.length, size - 5)
   }
-  assert.deepEqual(wall.map(tile => tile.id), [...Array.from({ length: 35 }, (_, i) => i + 1), 0])
-  assert.equal(startRound(wall).wall.length, 31)
+  assert.equal(makeWall().length, 40)
 })
 
 test('deals four sorted tiles and draws the next tile, then moves only the selected copy', () => {
@@ -72,7 +76,7 @@ test('finds each wait shape in rank order with no duplicate ranks', () => {
   ]
   for (const [ranks, expected] of cases) {
     const hand = Object.freeze(tiles(ranks).map(Object.freeze))
-    assert.deepEqual(findWaits(hand), expected, ranks.join(''))
+    assert.deepEqual(findWaits(hand, false), expected, ranks.join(''))
   }
 })
 
@@ -81,31 +85,60 @@ test('final discard can exhaust every wait without removing shape tenpai', () =>
   let round = startRound(wall, 10)
   while (round.remainingDraws > 0) round = discard(round, round.drawn.id)
   assert.equal(round.phase, 'playing')
-  assert.deepEqual(findWaits(round.hand), [])
+  assert.deepEqual(findWaits(round.hand, round.includeChun), [])
   round = discard(round, round.hand.find(tile => tile.rank === 9).id)
   assert.equal(round.phase, 'draw')
   assert.deepEqual(round.discards.map(tile => tile.rank), [1, 1, 1, 1, 4, 4, 4, 4, 9])
-  assert.deepEqual(findWaits(round.hand), [1, 4])
+  assert.deepEqual(findWaits(round.hand, round.includeChun), [1, 4])
 })
 
 test('the default is five draws and each selectable limit counts the automatic first draw', () => {
-  const wall = makeWall(() => 0.5)
-  assert.deepEqual(drawLimits, [5, 10, 15, 20, 32])
-  assert.equal(startRound(wall).remainingDraws, 4)
-  const nonwinningWall = tiles([1, 2, 5, 7, ...wall.slice(4).map(tile => tile.rank)])
-  for (const limit of drawLimits) {
-    let round = startRound(nonwinningWall, limit)
-    for (let drawn = 1; drawn <= limit; drawn++) {
-      assert.equal(round.phase, 'playing')
-      assert.equal(round.remainingDraws, limit - drawn)
-      assert.equal(round.drawn, nonwinningWall[3 + drawn])
-      round = discard(round, round.drawn.id)
+  assert.deepEqual(drawLimits, [5, 10, 15, 20, 'all'])
+  for (const includeChun of [false, true]) {
+    const wall = makeWall(() => .999, includeChun)
+    const dealtIds = [0, 4, 16, 24]
+    const nonwinningWall = [...dealtIds.map(id => wall[id]), ...wall.filter(tile => !dealtIds.includes(tile.id))]
+    assert.equal(startRound(nonwinningWall).remainingDraws, 4)
+    for (const limit of drawLimits) {
+      const draws = limit === 'all' ? (includeChun ? 36 : 32) : limit
+      let round = startRound(nonwinningWall, limit)
+      for (let drawn = 1; drawn <= draws; drawn++) {
+        assert.equal(round.phase, 'playing')
+        assert.equal(round.remainingDraws, draws - drawn)
+        assert.equal(round.drawn, nonwinningWall[3 + drawn])
+        round = discard(round, round.drawn.id)
+      }
+      assert.equal(round.phase, 'draw')
+      assert.equal(round.includeChun, includeChun)
+      assert.deepEqual(round.wall, nonwinningWall.slice(4 + draws))
+      assert.deepEqual(round.discards, nonwinningWall.slice(4, 4 + draws))
+      assert.equal(held(round).length, 4)
     }
-    assert.equal(round.phase, 'draw')
-    assert.deepEqual(round.wall, nonwinningWall.slice(4 + limit))
-    assert.deepEqual(round.discards, nonwinningWall.slice(4, 4 + limit))
-    assert.equal(held(round).length, 4)
   }
+})
+
+test('chun completes pairs and triplets without extending a number sequence', () => {
+  const chun = chunRank
+  assert.equal(findWin(tiles([2, 2, 8, 9, chun])), undefined)
+  assert.equal(completedGroups(tiles([8, 9, chun])).size, 0)
+  assert.deepEqual([...completedGroups(tiles([chun, chun, chun])).values()].map(group => group.kind), ['pair', 'meld'])
+  assert.deepEqual(findWaits(tiles([2, 3, 4, chun]), true), [chun])
+  assert.deepEqual(findWaits(tiles([1, 1, chun, chun]), true), [1, chun])
+  assert.deepEqual(findWaits(tiles([chun, chun, chun, chun]), true), [])
+  assert.deepEqual(findWaits(tiles([2, 3, 4, chun]), false), [])
+  for (const [ranks, yaku] of [
+    [[2, 3, 4, chun, chun], ['門前清自摸和']],
+    [[7, 8, 9, chun, chun], ['門前清自摸和']],
+    [[chun, chun, chun, 9, 9], ['門前清自摸和', '対々和']],
+  ]) {
+    assert.deepEqual(scoreWin(findWin(tiles(ranks)), false).yaku, yaku)
+  }
+  const round = startRound(tiles([2, 3, 4, chun, 8, chun]), 'all')
+  const won = discard(round, round.drawn.id)
+  assert.equal(won.phase, 'won')
+  assert.equal(won.wall.length, 0)
+  assert.deepEqual(won.win.yaku, ['門前清自摸和'])
+  assert.deepEqual(startRound(tiles([2, 3, 4, chun, chun])).win.yaku, ['天和'])
 })
 
 test('a win on the configured final draw takes priority with tiles still in the wall', () => {
