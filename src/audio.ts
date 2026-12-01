@@ -47,7 +47,7 @@ const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
 const winCues = ['win', 'win1', 'win2', 'win3'] as const
 
 export function playWin(celebration: WinResult['celebration'], delay: number) {
-  play(typeof celebration === 'number' ? winCues[celebration] : celebration, delay)
+  play(typeof celebration === 'number' ? winCues[celebration - 1] : celebration, delay)
 }
 
 export function muteAudio() {

@@ -142,7 +142,6 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .won #status { color: #236342; }
 .round-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 #result { font-size: .875rem; font-weight: 650; }
-[data-celebration="0"] #result { color: #4e5952; font-weight: 400; }
 .hand {
   display: flex;
   justify-content: center;
@@ -175,13 +174,13 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   pointer-events: none;
   animation: win 900ms 280ms ease-out both;
 }
-[data-celebration="1"] {
+[data-celebration="2"] {
   --win-light: radial-gradient(ellipse, #fff4c7, #f8e28c99 32%, transparent 65%);
 }
-[data-celebration="2"] {
+[data-celebration="3"] {
   --win-light: radial-gradient(ellipse, #fff5d1, #75e1b9 36%, transparent 70%);
 }
-[data-celebration="3"] {
+[data-celebration="4"] {
   --win-light: radial-gradient(ellipse at 25% 48%, #fff3ac, transparent 52%),
     radial-gradient(ellipse at 75% 45%, #82e6c9, transparent 54%),
     radial-gradient(ellipse, #fff, #ffe0a1 45%, transparent 72%);

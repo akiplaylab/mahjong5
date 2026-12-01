@@ -1,6 +1,6 @@
 import './style.css'
 import { muteAudio, play, playWin, unlockAudio } from './audio'
-import { completedGroups, defaultDrawLimit, discard, drawLimits, held, startRound } from './game'
+import { completedGroups, defaultDrawLimit, discard, drawLimits, held, menzenTsumo, startRound } from './game'
 import type { Group, Round, Tile } from './game'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -119,9 +119,12 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   }
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   wins.textContent = String(totalWins)
-  status.textContent = round.phase === 'won' ? '和了！' : round.phase === 'draw' ? '流局' : ''
+  status.textContent = round.phase === 'won' ? 'ツモ！' : round.phase === 'draw' ? '流局' : ''
   result.textContent = round.win
-    ? [...round.win.yaku, round.win.han === null ? '役満' : `${round.win.han} 翻`].join(' ・ ')
+    ? [
+        ...round.win.yaku.filter(yaku => yaku !== menzenTsumo),
+        round.win.han === null ? '役満' : `${round.win.han} 翻`,
+      ].join(' ・ ')
     : ''
   result.hidden = !round.win
   if (round.win) player.setAttribute('data-celebration', String(round.win.celebration))

@@ -85,25 +85,26 @@ test('a win on the configured final draw takes priority with tiles still in the 
   assert.equal(round.phase, 'won')
   assert.equal(round.remainingDraws, 0)
   assert.deepEqual(round.wall, [wall[9]])
-  assert.deepEqual(round.win.yaku, ['純全帯么九'])
-  assert.equal(round.win.han, 3)
+  assert.deepEqual(round.win.yaku, ['門前清自摸和', '純全帯么九'])
+  assert.equal(round.win.han, 4)
 })
 
-test('scores winning groups, including no yaku and stacked normal yaku', () => {
+test('scores one to four han, including menzen tsumo and stacked normal yaku', () => {
   const cases = [
-    [[1, 2, 3, 4, 4], [], 0],
-    [[2, 3, 4, 6, 6], ['断么九'], 1],
-    [[2, 2, 2, 9, 9], ['対々和'], 2],
-    [[3, 3, 3, 7, 7], ['断么九', '対々和'], 3],
-    [[1, 2, 3, 9, 9], ['純全帯么九'], 3],
-    [[7, 8, 9, 1, 1], ['純全帯么九'], 3],
-    [[2, 3, 4, 4, 4], ['断么九'], 1],
-    [[1, 1, 2, 2, 2], ['対々和'], 2],
+    [[1, 2, 3, 4, 4], [], 1],
+    [[2, 3, 4, 9, 9], [], 1],
+    [[2, 3, 4, 6, 6], ['断么九'], 2],
+    [[3, 3, 3, 9, 9], ['対々和'], 3],
+    [[3, 3, 3, 7, 7], ['断么九', '対々和'], 4],
+    [[1, 2, 3, 9, 9], ['純全帯么九'], 4],
+    [[7, 8, 9, 1, 1], ['純全帯么九'], 4],
+    [[2, 3, 4, 4, 4], ['断么九'], 2],
+    [[1, 1, 2, 2, 2], ['対々和'], 3],
     [[1, 1, 1, 9, 9], ['清老頭'], null],
   ]
   for (const [ranks, yaku, han] of cases) {
     const result = scoreWin(findWin(tiles(ranks)), false)
-    assert.deepEqual(result.yaku, yaku, ranks.join(''))
+    assert.deepEqual(result.yaku, han === null ? yaku : ['門前清自摸和', ...yaku], ranks.join(''))
     assert.equal(result.han, han)
     assert.equal(result.celebration, han ?? 'chinroutou')
   }
@@ -117,7 +118,7 @@ test('the automatic first draw alone qualifies for tenhou at every draw limit', 
     assert.equal(first.win.celebration, 'tenhou')
 
     const later = startRound(tiles([3, 3, 3, 7, 1, 7]), limit)
-    assert.deepEqual(discard(later, later.drawn.id).win.yaku, ['断么九', '対々和'])
+    assert.deepEqual(discard(later, later.drawn.id).win.yaku, ['門前清自摸和', '断么九', '対々和'])
 
     const double = startRound(tiles([9, 9, 9, 1, 1]), limit)
     assert.deepEqual(double.win.yaku, ['天和', '清老頭'])

@@ -1,10 +1,12 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; meld: Group }
+type Han = 1 | 2 | 3 | 4
+export const menzenTsumo = '門前清自摸和'
 export type WinResult = Win & {
   yaku: string[]
-  han: 0 | 1 | 2 | 3 | null
-  celebration: 0 | 1 | 2 | 3 | 'chinroutou' | 'tenhou'
+  han: Han | null
+  celebration: Han | 'chinroutou' | 'tenhou'
 }
 export type Round = {
   wall: Tile[]
@@ -93,12 +95,11 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
   const triplet = win.meld.tiles.every(tile => tile.rank === win.meld.tiles[0].rank)
   const tanyao = tiles.every(tile => !terminal(tile))
   const junchan = !triplet && win.meld.tiles.some(terminal) && win.pair.tiles.every(terminal)
-  if (junchan) return { ...win, yaku: ['純全帯么九'], han: 3, celebration: 3 }
-
-  const yaku = []
+  const yaku = [menzenTsumo]
+  if (junchan) yaku.push('純全帯么九')
   if (tanyao) yaku.push('断么九')
   if (triplet) yaku.push('対々和')
-  const han = triplet ? (tanyao ? 3 : 2) : (tanyao ? 1 : 0)
+  const han = junchan || (triplet && tanyao) ? 4 : triplet ? 3 : tanyao ? 2 : 1
   return { ...win, yaku, han, celebration: han }
 }
 
