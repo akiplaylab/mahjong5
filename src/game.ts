@@ -60,6 +60,16 @@ export function findWin(tiles: Tile[]): Win | undefined {
   }
 }
 
+export function findWaits(hand: readonly Tile[]): number[] {
+  if (hand.length !== 4) return []
+  const waits: number[] = []
+  for (let rank = 1; rank <= 9; rank++) {
+    if (hand.filter(tile => tile.rank === rank).length === 4) continue
+    if (findWin([...hand, { id: -1, rank }])) waits.push(rank)
+  }
+  return waits
+}
+
 export function completedGroups(tiles: Tile[]): Map<string, Group> {
   const groups = new Map<string, Group>()
   const ordered = sorted(tiles)

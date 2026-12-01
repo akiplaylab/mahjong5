@@ -60,25 +60,31 @@ function waitStatus(page, status = ready) {
   return page.waitForFunction(expected => document.querySelector('#offline-status')?.textContent === expected, status)
 }
 
-test('未プレイからオフラインで再起動し、全牌とゲーム機能を利用できる', () => fresh(async (context, page) => {
-  await context.addInitScript(() => {
-    const ids = [0, 4, 8, 12, 16, 13]
-    const wall = [...ids, ...Array.from({ length: 36 }, (_, id) => id).filter(id => !ids.includes(id))]
-    const swaps = []
-    for (let i = 35; i > 0; i--) {
-      swaps.push((wall[i] + .5) / (i + 1))
-      const removed = wall[i]
-      for (let j = 0; j < i; j++) if (wall[j] === i) wall[j] = removed
-    }
+async function useWalls(context, walls) {
+  await context.addInitScript(walls => {
+    const swaps = walls.flatMap(ids => {
+      const wall = [...ids, ...Array.from({ length: 36 }, (_, id) => id).filter(id => !ids.includes(id))]
+      const randomValues = []
+      for (let i = 35; i > 0; i--) {
+        randomValues.push((wall[i] + .5) / (i + 1))
+        const removed = wall[i]
+        for (let j = 0; j < i; j++) if (wall[j] === i) wall[j] = removed
+      }
+      return randomValues
+    })
     const random = Math.random
     Math.random = () => swaps.shift() ?? random()
-    window.tones = 0
+    window.tones = []
     const start = OscillatorNode.prototype.start
     OscillatorNode.prototype.start = function (...args) {
-      window.tones++
+      window.tones.push(this.frequency.value)
       return start.apply(this, args)
     }
-  })
+  }, walls)
+}
+
+test('未プレイからオフラインで再起動し、全牌とゲーム機能を利用できる', () => fresh(async (context, page) => {
+  await useWalls(context, [[0, 4, 8, 12, 16, 13]])
   await page.goto(origin + production)
   await waitStatus(page)
   assert.equal(await page.locator('#discards .tile').count(), 0)
@@ -108,17 +114,75 @@ test('未プレイからオフラインで再起動し、全牌とゲーム機�
   await page.getByLabel('OFF', { exact: true }).check()
   await page.getByLabel('ON', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
-  const tonesBefore = await page.evaluate(() => window.tones)
+  const tonesBefore = await page.evaluate(() => window.tones.length)
   await page.locator('#hand .drawn').click()
   assert.equal(await page.locator('#discards .tile').count(), 1)
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   assert.equal(await page.locator('.win-burst span').count(), 12)
-  assert.ok(await page.evaluate(() => window.tones) > tonesBefore)
+  assert.ok(await page.evaluate(() => window.tones.length) > tonesBefore)
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.reload()
   assert.equal(await page.locator('#wins').textContent(), '1')
   assert.equal(await page.locator('#remaining').textContent(), '4')
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
+}))
+
+test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、消音と再プレイが機能する', () => fresh(async (context, page) => {
+  const tenpai = [4, 8, 20, 21, 24, 25, 28, 29, 32]
+  const noten = [0, 4, 16, 24, 32, 33, 28, 29, 20]
+  await useWalls(context, [tenpai, noten, tenpai])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(origin + preview)
+  await page.click('#open-settings')
+  await page.getByLabel('5 回', { exact: true }).check()
+  await page.getByRole('button', { name: '閉じる' }).click()
+  await page.reload()
+  assert.equal(await page.locator('#remaining').textContent(), '4')
+
+  const finish = async expected => {
+    const drawn = page.locator('#hand button.drawn')
+    for (let i = 0; i < 4; i++) await drawn.click()
+    assert.equal(await page.locator('#remaining').textContent(), '0')
+    assert.ok(await drawn.isEnabled())
+    assert.equal(await page.locator('#status').textContent(), '')
+    await drawn.click()
+    assert.equal(await page.locator('#status').textContent(), expected)
+    assert.equal(await page.locator('#hand .tile').count(), 4)
+    assert.equal(await page.locator('#discards .tile').count(), 5)
+    assert.equal(await page.locator('#wins').textContent(), '0')
+    assert.equal(await page.locator('.win-burst').count(), 0)
+    assert.ok(await page.locator('#again').isEnabled())
+  }
+
+  await finish('流局 ・ 聴牌')
+  const waitTiles = page.locator('#wait-tiles .tile')
+  const handTile = page.locator('#hand .tile').first()
+  assert.notEqual(await handTile.evaluate(tile => getComputedStyle(tile).boxShadow), 'none')
+  assert.deepEqual(await waitTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('aria-label'))), ['一萬', '四萬'])
+  assert.deepEqual(await page.evaluate(() => window.tones.slice(-2).map(Math.round)), [440, 330])
+  const tonesBefore = await page.evaluate(() => window.tones.length)
+  await page.click('#open-settings')
+  await page.getByLabel('筒子').check()
+  assert.deepEqual(await waitTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('aria-label'))), ['一筒', '四筒'])
+  assert.match(await waitTiles.last().locator('img').getAttribute('src'), /\/assets\/pin4-/)
+  assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
+  await page.getByLabel('OFF', { exact: true }).check()
+  await page.getByRole('button', { name: '閉じる' }).click()
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.click('#again')
+  assert.equal(await page.locator('#status').textContent(), '')
+  assert.equal(await waitTiles.count(), 0)
+  await finish('流局 ・ 不聴')
+  assert.ok(await page.locator('#waits').isHidden())
+  assert.equal(await handTile.evaluate(tile => getComputedStyle(tile).boxShadow), 'none')
+  await page.click('#again')
+  await finish('流局 ・ 聴牌')
+  assert.equal(await waitTiles.count(), 2)
+  assert.equal(await page.locator('.flight').count(), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
+  assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
 }))
 
 test('不正な応答では準備が完了せず、オンライン復帰時に再試行する', () => fresh(async (context, page) => {

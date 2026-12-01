@@ -1,6 +1,6 @@
 import type { WinResult } from './game'
 
-type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'win' | 'win1' | 'win2' | 'win3' | 'chinroutou' | 'tenhou'
+type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 'win2' | 'win3' | 'chinroutou' | 'tenhou'
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -23,6 +23,7 @@ export function unlockAudio() {
 const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
   draw: [[620, 0, .075, .07, 'sine']],
   discard: [[155, 0, .075, .15, 'triangle'], [390, .012, .05, .055, 'sine']],
+  roundEnd: [[440, 0, .18, .045, 'sine'], [329.63, .08, .24, .045, 'sine']],
   pair: [[523.25, 0, .13, .08, 'sine'], [783.99, .055, .145, .08, 'sine']],
   meld: [[146, 0, .083, .16, 'triangle'], [293.66, .024, .13, .08, 'triangle'],
     [587.33, .042, .18, .078, 'sine'], [880, .065, .16, .06, 'sine']],
@@ -57,6 +58,7 @@ export function muteAudio() {
 export function play(cue: Cue, delay = 0) {
   if (!context || !output || context.state === 'closed') return
   const audio = context
+  const tones = new Set<OscillatorNode>()
   for (const [pitch, offset, duration, volume, type] of notes[cue]) {
     const start = audio.currentTime + delay + offset
     const tone = audio.createOscillator()
@@ -69,6 +71,8 @@ export function play(cue: Cue, delay = 0) {
     tone.connect(gain).connect(output)
     tone.start(start)
     tone.stop(start + duration)
-    tone.onended = () => { tone.disconnect(); gain.disconnect() }
+    tones.add(tone)
+    tone.onended = () => { tones.delete(tone); tone.disconnect(); gain.disconnect() }
   }
+  return () => { for (const tone of tones) tone.stop() }
 }

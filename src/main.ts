@@ -1,7 +1,7 @@
 import './style.css'
 import { muteAudio, play, playWin, unlockAudio } from './audio'
-import { completedGroups, defaultDrawLimit, discard, drawLimits, held, menzenTsumo, startRound } from './game'
-import type { Group, Round, Tile } from './game'
+import { completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, menzenTsumo, startRound } from './game'
+import type { Group, Round } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -10,6 +10,8 @@ const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
 const status = document.querySelector('#status')!
 const result = document.querySelector<HTMLElement>('#result')!
+const waits = document.querySelector<HTMLElement>('#waits')!
+const waitTiles = document.querySelector<HTMLElement>('#wait-tiles')!
 const player = document.querySelector('#player')!
 const legend = document.querySelector<HTMLDivElement>('#legend')!
 const again = document.querySelector<HTMLButtonElement>('#again')!
@@ -43,6 +45,8 @@ let drawLimit = drawLimits.find(limit => String(limit) === read('drawLimit')) ??
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round
 let winBurstCleanup: number | undefined
+let stopRoundEnd: (() => void) | undefined
+const discardFlights = new Set<Animation>()
 
 function renderSetting<T>(
   name: string,
@@ -72,11 +76,11 @@ function updateTileFace(face: HTMLElement, image: HTMLImageElement, rank: number
   image.src = tileImages[`./tiles/${tileSuit.id}${rank}.svg`]
 }
 
-function tileFace(tile: Tile, interactive = false) {
+function tileFace(rank: number, id?: number, interactive = false) {
   const face = document.createElement(interactive ? 'button' : 'span')
   face.className = 'tile'
-  face.dataset.id = String(tile.id)
-  face.dataset.rank = String(tile.rank)
+  if (id !== undefined) face.dataset.id = String(id)
+  face.dataset.rank = String(rank)
   if (face instanceof HTMLButtonElement) {
     face.type = 'button'
   } else {
@@ -85,7 +89,7 @@ function tileFace(tile: Tile, interactive = false) {
   const image = document.createElement('img')
   image.alt = ''
   image.draggable = false
-  updateTileFace(face, image, tile.rank)
+  updateTileFace(face, image, rank)
   face.append(image)
   return face
 }
@@ -101,7 +105,7 @@ function renderHand(newGroups: Group[]) {
   const meldIds = new Set(round.win?.meld.tiles.map(tile => tile.id))
   const pairIds = new Set(round.win?.pair.tiles.map(tile => tile.id))
   hand.replaceChildren(...held(round).map(tile => {
-    const face = tileFace(tile, round.phase === 'playing')
+    const face = tileFace(tile.rank, tile.id, round.phase === 'playing')
     if (tile.id === round.drawn?.id) face.classList.add('drawn')
     if (newPairs.has(tile.id)) face.classList.add('flash-pair')
     if (newMelds.has(tile.id)) face.classList.add('flash-meld')
@@ -150,7 +154,10 @@ function showWinBurst() {
 }
 
 function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: boolean) {
-  const newGroups = [...completedGroups(held(round))]
+  const isDraw = round.phase === 'draw'
+  const waitRanks = isDraw ? findWaits(round.hand) : []
+  const tenpai = waitRanks.length > 0
+  const newGroups = isDraw ? [] : [...completedGroups(held(round))]
     .filter(([key]) => !previousGroups.has(key)).map(([, group]) => group)
 
   if (round.phase === 'won') {
@@ -159,7 +166,7 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   }
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   wins.textContent = String(totalWins)
-  status.textContent = round.phase === 'won' ? 'ツモ！' : round.phase === 'draw' ? '流局' : ''
+  status.textContent = round.phase === 'won' ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}` : ''
   result.textContent = round.win
     ? [
         ...round.win.yaku.filter(yaku => yaku !== menzenTsumo),
@@ -167,9 +174,12 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
       ].join(' ・ ')
     : ''
   result.hidden = !round.win
+  waitTiles.replaceChildren(...waitRanks.map(rank => tileFace(rank)))
+  waits.hidden = !tenpai
   if (round.win) player.setAttribute('data-celebration', String(round.win.celebration))
   else player.removeAttribute('data-celebration')
   player.classList.toggle('won', round.phase === 'won')
+  player.classList.toggle('tenpai', tenpai)
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   renderHand(newGroups)
@@ -181,9 +191,13 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   if (newPair) play('pair', delay + .13)
   if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
   if (round.win) playWin(round.win.celebration, delay + .36)
+  if (isDraw) stopRoundEnd = play('roundEnd', delay + .08)
 }
 
 function newRound(playDraw: boolean) {
+  stopRoundEnd?.()
+  stopRoundEnd = undefined
+  for (const flight of discardFlights) flight.cancel()
   window.clearTimeout(winBurstCleanup)
   winBurstCleanup = undefined
   round = startRound(undefined, drawLimit)
@@ -207,7 +221,9 @@ function animateDiscard(face: HTMLElement, from: DOMRect) {
     { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
     { transform: 'translate(0, 0) scale(1)' },
   ], { duration: 210, easing: 'cubic-bezier(.2,.72,.3,1)' })
+  discardFlights.add(animation)
   animation.onfinish = animation.oncancel = () => {
+    discardFlights.delete(animation)
     face.style.visibility = ''
     flight.remove()
   }
@@ -227,7 +243,8 @@ hand.addEventListener('click', event => {
     unlockAudio()
     play('discard', .15)
   }
-  const face = tileFace(round.discards[round.discards.length - 1])
+  const discarded = round.discards[round.discards.length - 1]
+  const face = tileFace(discarded.rank, discarded.id)
   discards.append(face)
   showRound(before, .16, true)
   animateDiscard(face, from)
@@ -266,7 +283,11 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   soundOn = enabled
   save('sound', soundOn ? 'on' : 'off')
   if (soundOn) unlockAudio()
-  else muteAudio()
+  else {
+    stopRoundEnd?.()
+    stopRoundEnd = undefined
+    muteAudio()
+  }
 })
 
 openSettings.addEventListener('click', () => settings.showModal())

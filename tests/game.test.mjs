@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { completedGroups, discard, drawLimits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+import { completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
 
 const tiles = ranks => ranks.map((rank, id) => ({ id, rank }))
 
@@ -56,6 +56,36 @@ test('the last nonwinning draw stays actionable and the next discard ends the ro
   assert.equal(held(ended).length, 4)
   assert.deepEqual(ended.discards, [round.drawn])
   assert.equal(discard(ended, ended.hand[0].id), ended)
+})
+
+test('finds each wait shape in rank order with no duplicate ranks', () => {
+  const cases = [
+    [[6, 3, 2, 6], [1, 4]],
+    [[2, 4, 6, 6], [3]],
+    [[1, 2, 6, 6], [3]],
+    [[1, 2, 3, 7], [7]],
+    [[1, 1, 2, 2], [1, 2]],
+    [[1, 2, 3, 4], [1, 4]],
+    [[1, 1, 1, 2], [2, 3]],
+    [[1, 1, 1, 1], []],
+    [[1, 2, 5, 7], []],
+  ]
+  for (const [ranks, expected] of cases) {
+    const hand = Object.freeze(tiles(ranks).map(Object.freeze))
+    assert.deepEqual(findWaits(hand), expected, ranks.join(''))
+  }
+})
+
+test('final discard can exhaust every wait without removing shape tenpai', () => {
+  const wall = tiles([2, 3, 6, 9, 1, 1, 1, 1, 4, 4, 4, 4, 6])
+  let round = startRound(wall)
+  while (round.remainingDraws > 0) round = discard(round, round.drawn.id)
+  assert.equal(round.phase, 'playing')
+  assert.deepEqual(findWaits(round.hand), [])
+  round = discard(round, round.hand.find(tile => tile.rank === 9).id)
+  assert.equal(round.phase, 'draw')
+  assert.deepEqual(round.discards.map(tile => tile.rank), [1, 1, 1, 1, 4, 4, 4, 4, 9])
+  assert.deepEqual(findWaits(round.hand), [1, 4])
 })
 
 test('the default is ten draws and each selectable limit counts the automatic first draw', () => {
