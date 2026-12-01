@@ -133,10 +133,6 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   await useWalls(context, [tenpai, noten, tenpai])
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(origin + preview)
-  await page.click('#open-settings')
-  await page.getByLabel('5 回', { exact: true }).check()
-  await page.getByRole('button', { name: '閉じる' }).click()
-  await page.reload()
   assert.equal(await page.locator('#remaining').textContent(), '4')
 
   const finish = async expected => {
@@ -183,6 +179,17 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   assert.equal(await page.locator('.flight').count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
+}))
+
+test('保存済みのツモ上限を維持し、不正な設定は 5 回として扱う', () => fresh(async (context, page) => {
+  await page.goto(origin + production)
+  assert.equal(await page.locator('#remaining').textContent(), '4')
+  for (const [saved, remaining] of [['10', '9'], ['invalid', '4']]) {
+    await page.evaluate(value => localStorage.setItem('mahjong5.drawLimit', value), saved)
+    await page.reload()
+    assert.equal(await page.locator('#remaining').textContent(), remaining)
+    assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), saved)
+  }
 }))
 
 test('不正な応答では準備が完了せず、オンライン復帰時に再試行する', () => fresh(async (context, page) => {
