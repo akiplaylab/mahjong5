@@ -76,9 +76,15 @@ async function useWalls(context, walls) {
     Math.random = () => swaps.shift() ?? random()
     window.tones = []
     const start = OscillatorNode.prototype.start
+    const stop = OscillatorNode.prototype.stop
+    window.canceledTones = 0
     OscillatorNode.prototype.start = function (...args) {
       window.tones.push(this.frequency.value)
       return start.apply(this, args)
+    }
+    OscillatorNode.prototype.stop = function (...args) {
+      if (!args.length) window.canceledTones++
+      return stop.apply(this, args)
     }
   }, walls)
 }
@@ -88,6 +94,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   await page.goto(origin + production)
   await waitStatus(page)
   assert.equal(await page.locator('#discards .tile').count(), 0)
+  assert.equal(await page.locator('#hand .tile').count(), 0)
   await page.close()
   await context.setOffline(true)
   page = await context.newPage()
@@ -97,13 +104,15 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   await page.click('#open-settings')
   for (const [label, suit] of [['筒子', 'pin'], ['索子', 'sou'], ['萬子', 'man'], ['索子', 'sou']]) {
     await page.getByLabel(label).check()
-    assert.match(await page.locator('#hand img').first().getAttribute('src'), new RegExp(`/assets/${suit}`))
+    assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), new RegExp(`/assets/${suit}`))
   }
   await page.getByLabel('5 回', { exact: true }).check()
   await page.getByLabel('OFF', { exact: true }).check()
   await page.getByLabel('ON', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
   const tonesBefore = await page.evaluate(() => window.tones.length)
+  await page.click('#play')
+  assert.ok(await page.evaluate(before => window.tones[before] === 620, tonesBefore))
   await page.locator('#hand .drawn').click()
   assert.equal(await page.locator('#discards .tile').count(), 1)
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
@@ -111,7 +120,9 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   assert.ok(await page.evaluate(() => window.tones.length) > tonesBefore)
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.reload()
-  assert.equal(await page.locator('#wins').textContent(), '1')
+  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  assert.ok(await page.locator('#game').isHidden())
+  await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
 }))
@@ -150,6 +161,7 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   await useWalls(context, [tenpai, noten, tenpai])
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(origin + preview)
+  await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
 
   const finish = async expected => {
@@ -201,13 +213,78 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
 test('保存済みのツモ上限を維持し、不正な設定は 5 回として扱う', () => fresh(async (context, page) => {
   await context.addInitScript(() => { Math.random = () => .999 })
   await page.goto(origin + production)
+  await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
   for (const [saved, remaining] of [['10', '9'], ['invalid', '4']]) {
     await page.evaluate(value => localStorage.setItem('mahjong5.drawLimit', value), saved)
     await page.reload()
+    await page.click('#play')
     assert.equal(await page.locator('#remaining').textContent(), remaining)
     assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), saved)
   }
+}))
+
+test('タブレット幅で設定とフォーカスを切り替え、途中終了・天和・最後のツモからホームへ戻れる', () => fresh(async (context, page) => {
+  const ordinary = [0, 4, 8, 12, 16, 20, 24, 28, 32, 17, 21, 25, 29, 33, 13]
+  const tenhou = [0, 4, 8, 12, 13]
+  const lastDrawWin = [0, 4, 8, 12, 16, 20, 24, 28, 13]
+  const tenpai = [4, 8, 20, 21, 24, 25, 28, 29, 32, 33, 34, 35, 30, 31]
+  await useWalls(context, [ordinary, tenhou, lastDrawWin, tenpai, ordinary])
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.goto(origin + production)
+  await waitStatus(page)
+  assert.equal(await page.locator('#home-tiles .tile').count(), 5)
+  assert.deepEqual(await page.evaluate(() => window.tones), [])
+  await page.locator('#open-settings').press('Enter')
+  const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
+  assert.ok(await maxDraws.isVisible())
+  await page.getByLabel('10 回', { exact: true }).check()
+  await page.getByRole('button', { name: '閉じる' }).press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
+
+  await page.locator('#play').press('Enter')
+  assert.ok(await page.evaluate(() => document.activeElement.matches('#hand button')))
+  assert.equal(await page.locator('#remaining').textContent(), '9')
+  await page.locator('#open-settings').press('Enter')
+  assert.equal(await maxDraws.count(), 0)
+  assert.ok(await page.locator('#draw-limit input').first().isDisabled())
+  assert.ok(await page.locator('#offline').isVisible())
+  await page.getByLabel('索子').check()
+  assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
+  await page.keyboard.press('Escape')
+  await page.locator('#hand button.drawn').click()
+  await page.locator('#return-home').press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'play')
+  assert.equal(await page.locator('#home-wins').textContent(), '0')
+  assert.equal(await page.locator('#hand .tile, .flight').count(), 0)
+  assert.ok(await page.evaluate(() => window.canceledTones > 0))
+  assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), /\/assets\/sou/)
+
+  await page.locator('#play').press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'again')
+  assert.match(await page.locator('#result').textContent(), /天和/)
+  assert.ok(await page.evaluate(() => window.tones.some(tone => Math.round(tone) === 1568)))
+  assert.equal(await page.locator('#wins').textContent(), '1')
+  await page.locator('#return-home').press('Enter')
+  assert.equal(await page.locator('.win-burst').count(), 0)
+  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  await page.locator('#open-settings').press('Enter')
+  await page.getByLabel('5 回', { exact: true }).check()
+  await page.keyboard.press('Escape')
+  await page.locator('#play').press('Enter')
+  for (let count = 0; count < 4; count++) await page.locator('#hand button.drawn').click()
+  assert.equal(await page.locator('#remaining').textContent(), '0')
+  assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+  await page.locator('#return-home').press('Enter')
+  await page.locator('#play').press('Enter')
+  for (let count = 0; count < 5; count++) await page.locator('#hand button.drawn').click()
+  assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
+  await page.locator('#return-home').press('Enter')
+  assert.equal(await page.locator('#wait-tiles .tile, .flight').count(), 0)
+  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  await page.locator('#play').press('Enter')
+  assert.ok(await page.locator('#game').isVisible())
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 768)
 }))
 
 test('不正な応答では準備が完了せず、オンライン復帰時に再試行する', () => fresh(async (context, page) => {
@@ -233,6 +310,7 @@ test('更新中の切断で旧版を維持し、再取得した更新はプレ�
   await waitStatus(page)
   await page.reload()
   const cachesBefore = await page.evaluate(() => caches.keys())
+  await page.click('#play')
   const tilesBefore = await page.locator('#hand [data-id]').evaluateAll(tiles => tiles.map(tile => tile.dataset.id))
   productionFiles = updated
   failedAsset = 'disconnect'
@@ -258,7 +336,8 @@ test('更新中の切断で旧版を維持し、再取得した更新はプレ�
   const reopened = await context.newPage()
   await reopened.goto(origin + production)
   assert.equal(await reopened.locator('meta[name="revision"]').count(), 0)
-  assert.equal(await reopened.locator('#hand .tile').count(), 5)
+  assert.equal(await reopened.locator('#home-tiles .tile').count(), 5)
+  assert.equal(await reopened.locator('#hand .tile').count(), 0)
   await reopened.close()
   await context.setOffline(false)
   failedAsset = undefined
@@ -287,8 +366,8 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   for (const [tab, base, wins, suit] of [[page, production, '41', 'pin'], [previewPage, preview, '17', 'sou']]) {
     await tab.reload()
     assert.equal(await tab.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + base + 'service-worker.js')
-    assert.equal(await tab.locator('#wins').textContent(), wins)
-    assert.ok((await tab.locator('#hand img').first().getAttribute('src')).startsWith(`${base}assets/${suit}`))
+    assert.equal(await tab.locator('#home-wins').textContent(), wins)
+    assert.ok((await tab.locator('#home-tiles img').first().getAttribute('src')).startsWith(`${base}assets/${suit}`))
   }
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 2)

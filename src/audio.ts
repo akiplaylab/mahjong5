@@ -4,6 +4,7 @@ type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
+const activeTones = new Set<OscillatorNode>()
 
 export function unlockAudio() {
   try {
@@ -53,12 +54,20 @@ export function playWin(celebration: WinResult['celebration'], delay: number) {
 
 export function muteAudio() {
   if (output) output.gain.value = 0
+  stopAudio()
+}
+
+export function stopAudio() {
+  for (const tone of activeTones) {
+    tone.disconnect()
+    tone.stop()
+  }
+  activeTones.clear()
 }
 
 export function play(cue: Cue, delay = 0) {
   if (!context || !output || context.state === 'closed') return
   const audio = context
-  const tones = new Set<OscillatorNode>()
   for (const [pitch, offset, duration, volume, type] of notes[cue]) {
     const start = audio.currentTime + delay + offset
     const tone = audio.createOscillator()
@@ -71,8 +80,10 @@ export function play(cue: Cue, delay = 0) {
     tone.connect(gain).connect(output)
     tone.start(start)
     tone.stop(start + duration)
-    tones.add(tone)
-    tone.onended = () => { tones.delete(tone); tone.disconnect(); gain.disconnect() }
+    activeTones.add(tone)
+    tone.onended = () => {
+      if (activeTones.delete(tone)) tone.disconnect()
+      gain.disconnect()
+    }
   }
-  return () => { for (const tone of tones) tone.stop() }
 }

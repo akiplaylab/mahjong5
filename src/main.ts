@@ -1,5 +1,5 @@
 import './style.css'
-import { muteAudio, play, playWin, unlockAudio } from './audio'
+import { muteAudio, play, playWin, stopAudio, unlockAudio } from './audio'
 import { completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, menzenTsumo, startRound } from './game'
 import type { Group, Round } from './game'
 import { prepareOffline } from './offline'
@@ -8,6 +8,11 @@ const hand = document.querySelector<HTMLDivElement>('#hand')!
 const discards = document.querySelector<HTMLDivElement>('#discards')!
 const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
+const homeWins = document.querySelector('#home-wins')!
+const home = document.querySelector<HTMLElement>('#home')!
+const game = document.querySelector<HTMLElement>('#game')!
+const playButton = document.querySelector<HTMLButtonElement>('#play')!
+const returnHome = document.querySelector<HTMLButtonElement>('#return-home')!
 const status = document.querySelector('#status')!
 const result = document.querySelector<HTMLElement>('#result')!
 const waits = document.querySelector<HTMLElement>('#waits')!
@@ -17,6 +22,7 @@ const legend = document.querySelector<HTMLDivElement>('#legend')!
 const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
+const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
   { id: 'man', label: '萬子', suffix: '萬' },
@@ -43,10 +49,9 @@ if (!Number.isSafeInteger(totalWins) || totalWins < 0) totalWins = 0
 let soundOn = read('sound') !== 'off'
 let drawLimit = drawLimits.find(limit => String(limit) === read('drawLimit')) ?? defaultDrawLimit
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
-let round: Round
+let round: Round | undefined
 let winBurstCleanup: number | undefined
-let stopRoundEnd: (() => void) | undefined
-const discardFlights = new Set<Animation>()
+const discardFlights = new Map<Animation, () => void>()
 
 function renderSetting<T>(
   name: string,
@@ -94,7 +99,7 @@ function tileFace(rank: number, id?: number, interactive = false) {
   return face
 }
 
-function renderHand(newGroups: Group[]) {
+function renderHand(round: Round, newGroups: Group[]) {
   const newPairs = new Set<number>()
   const newMelds = new Set<number>()
   for (const group of newGroups) {
@@ -153,7 +158,11 @@ function showWinBurst() {
   }, 900)
 }
 
-function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: boolean) {
+function renderWins() {
+  wins.textContent = homeWins.textContent = String(totalWins)
+}
+
+function showRound(round: Round, previousGroups: Map<string, Group>, delay: number) {
   const isDraw = round.phase === 'draw'
   const waitRanks = isDraw ? findWaits(round.hand) : []
   const tenpai = waitRanks.length > 0
@@ -165,7 +174,7 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
     save('wins', String(totalWins))
   }
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
-  wins.textContent = String(totalWins)
+  renderWins()
   status.textContent = round.phase === 'won' ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}` : ''
   result.textContent = round.win
     ? [
@@ -182,27 +191,42 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   player.classList.toggle('tenpai', tenpai)
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
-  renderHand(newGroups)
+  renderHand(round, newGroups)
   if (round.phase === 'won') showWinBurst()
 
   if (!soundOn) return
-  if (round.drawn && playDraw) play('draw', delay)
+  if (round.drawn) play('draw', delay)
   const newPair = newGroups.some(group => group.kind === 'pair')
   if (newPair) play('pair', delay + .13)
   if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
   if (round.win) playWin(round.win.celebration, delay + .36)
-  if (isDraw) stopRoundEnd = play('roundEnd', delay + .08)
+  if (isDraw) play('roundEnd', delay + .08)
 }
 
-function newRound(playDraw: boolean) {
-  stopRoundEnd?.()
-  stopRoundEnd = undefined
-  for (const flight of discardFlights) flight.cancel()
+function clearRound() {
+  round = undefined
+  stopAudio()
+  for (const [flight, cleanup] of discardFlights) {
+    flight.cancel()
+    cleanup()
+  }
   window.clearTimeout(winBurstCleanup)
   winBurstCleanup = undefined
-  round = startRound(undefined, drawLimit)
+  hand.replaceChildren()
+  hand.classList.remove('flash-both')
   discards.replaceChildren()
-  showRound(new Map(), 0, playDraw)
+  waitTiles.replaceChildren()
+  remaining.textContent = status.textContent = result.textContent = ''
+  result.hidden = waits.hidden = legend.hidden = again.hidden = true
+  player.classList.remove('won', 'tenpai')
+  player.removeAttribute('data-celebration')
+}
+
+function newRound() {
+  clearRound()
+  if (soundOn) unlockAudio()
+  round = startRound(undefined, drawLimit)
+  showRound(round, new Map(), 0)
 }
 
 function animateDiscard(face: HTMLElement, from: DOMRect) {
@@ -221,17 +245,19 @@ function animateDiscard(face: HTMLElement, from: DOMRect) {
     { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
     { transform: 'translate(0, 0) scale(1)' },
   ], { duration: 210, easing: 'cubic-bezier(.2,.72,.3,1)' })
-  discardFlights.add(animation)
-  animation.onfinish = animation.oncancel = () => {
+  const cleanup = () => {
+    animation.onfinish = animation.oncancel = null
     discardFlights.delete(animation)
     face.style.visibility = ''
     flight.remove()
   }
+  discardFlights.set(animation, cleanup)
+  animation.onfinish = animation.oncancel = cleanup
 }
 
 hand.addEventListener('click', event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button.tile')
-  if (!button || round.phase !== 'playing') return
+  if (!button || round?.phase !== 'playing') return
   const index = [...hand.children].indexOf(button)
   const before = completedGroups(held(round))
   const from = button.getBoundingClientRect()
@@ -246,7 +272,7 @@ hand.addEventListener('click', event => {
   const discarded = round.discards[round.discards.length - 1]
   const face = tileFace(discarded.rank, discarded.id)
   discards.append(face)
-  showRound(before, .16, true)
+  showRound(round, before, .16)
   animateDiscard(face, from)
   if (event.detail === 0) {
     const target = again.hidden ? hand.querySelectorAll('button')[index] : again
@@ -254,10 +280,29 @@ hand.addEventListener('click', event => {
   }
 })
 
-again.addEventListener('click', event => {
-  if (soundOn) unlockAudio()
-  newRound(true)
-  if (event.detail === 0) (hand.querySelector('button') ?? again).focus()
+function focusRound() {
+  (hand.querySelector('button') ?? again).focus({ preventScroll: true })
+}
+
+playButton.addEventListener('click', () => {
+  if (round) return
+  home.hidden = true
+  game.hidden = returnHome.hidden = false
+  newRound()
+  focusRound()
+})
+
+returnHome.addEventListener('click', () => {
+  clearRound()
+  game.hidden = returnHome.hidden = true
+  home.hidden = false
+  playButton.focus({ preventScroll: true })
+})
+
+again.addEventListener('click', () => {
+  if (!round || round.phase === 'playing') return
+  newRound()
+  focusRound()
 })
 
 renderSetting('draw-limit', drawLimits, drawLimit, limit => `${limit} 回`, selected => {
@@ -283,13 +328,14 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   soundOn = enabled
   save('sound', soundOn ? 'on' : 'off')
   if (soundOn) unlockAudio()
-  else {
-    stopRoundEnd?.()
-    stopRoundEnd = undefined
-    muteAudio()
-  }
+  else muteAudio()
 })
 
-openSettings.addEventListener('click', () => settings.showModal())
-newRound(false)
+openSettings.addEventListener('click', () => {
+  drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
+  settings.showModal()
+})
+settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
+document.querySelector('#home-tiles')!.replaceChildren(...[2, 3, 4, 5, 5].map(rank => tileFace(rank)))
+renderWins()
 prepareOffline()
