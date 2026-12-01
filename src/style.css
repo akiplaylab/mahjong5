@@ -91,6 +91,16 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   object-fit: contain;
 }
 .settings-field p { margin: 6px 0 0; color: #4e5952; font-size: .875rem; }
+#offline {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #cbd2cd;
+  color: #4e5952;
+  font-size: .875rem;
+}
+.offline-status { display: flex; align-items: center; gap: 8px; margin: 0; }
+.offline-status svg { flex: none; }
+#offline-retry { margin-top: 8px; }
 .stats {
   display: flex;
   flex-wrap: wrap;

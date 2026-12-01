@@ -2,6 +2,7 @@ import './style.css'
 import { muteAudio, play, playWin, unlockAudio } from './audio'
 import { completedGroups, defaultDrawLimit, discard, drawLimits, held, menzenTsumo, startRound } from './game'
 import type { Group, Round, Tile } from './game'
+import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
 const discards = document.querySelector<HTMLDivElement>('#discards')!
@@ -270,3 +271,4 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
 
 openSettings.addEventListener('click', () => settings.showModal())
 newRound(false)
+prepareOffline()
