@@ -140,6 +140,8 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .player-head { min-height: 25px; margin-bottom: 9px; }
 #status { margin: 0; font-weight: 750; }
 .won #status { color: #236342; }
+.round-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+#result { font-size: .875rem; font-weight: 650; }
 .hand {
   display: flex;
   justify-content: center;
@@ -167,10 +169,30 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   position: absolute;
   inset: -25% 0;
   z-index: -1;
-  background: radial-gradient(ellipse, #f6d588bb, transparent 65%);
+  background: var(--win-light, radial-gradient(ellipse, #f6d588bb, transparent 65%));
   opacity: 0;
   pointer-events: none;
   animation: win 900ms 280ms ease-out both;
+}
+[data-celebration="2"] {
+  --win-light: radial-gradient(ellipse, #fff4c7, #f8e28c99 32%, transparent 65%);
+}
+[data-celebration="3"] {
+  --win-light: radial-gradient(ellipse, #fff5d1, #75e1b9 36%, transparent 70%);
+}
+[data-celebration="4"] {
+  --win-light: radial-gradient(ellipse at 25% 48%, #fff3ac, transparent 52%),
+    radial-gradient(ellipse at 75% 45%, #82e6c9, transparent 54%),
+    radial-gradient(ellipse, #fff, #ffe0a1 45%, transparent 72%);
+}
+[data-celebration="chinroutou"] {
+  --win-light: radial-gradient(ellipse, #fff8cf, #ffd15d 37%, #db8a28aa 55%, transparent 76%);
+}
+[data-celebration="tenhou"] {
+  --win-light: radial-gradient(ellipse at 23% 55%, #ffb4ad, transparent 48%),
+    radial-gradient(ellipse at 42% 45%, #ffec85, transparent 54%),
+    radial-gradient(ellipse at 63% 50%, #9ef2cb, transparent 58%),
+    radial-gradient(ellipse at 76% 48%, #b8a1ff, transparent 57%);
 }
 .legend { display: flex; justify-content: center; gap: 18px; margin-top: 12px; font-size: .875rem; }
 .legend span::before {

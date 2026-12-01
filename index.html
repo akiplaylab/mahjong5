@@ -33,7 +33,10 @@
       <section id="player" class="player" aria-labelledby="hand-title">
         <div class="player-head">
           <h2 id="hand-title">手牌</h2>
-          <p id="status" role="status"></p>
+          <div class="round-status" role="status">
+            <p id="status"></p>
+            <span id="result" hidden></span>
+          </div>
         </div>
         <div id="hand" class="hand"></div>
         <div id="legend" class="legend" hidden><span>面子</span><span>雀頭</span></div>
