@@ -78,7 +78,7 @@ test('finds each wait shape in rank order with no duplicate ranks', () => {
 
 test('final discard can exhaust every wait without removing shape tenpai', () => {
   const wall = tiles([2, 3, 6, 9, 1, 1, 1, 1, 4, 4, 4, 4, 6])
-  let round = startRound(wall)
+  let round = startRound(wall, 10)
   while (round.remainingDraws > 0) round = discard(round, round.drawn.id)
   assert.equal(round.phase, 'playing')
   assert.deepEqual(findWaits(round.hand), [])
@@ -88,10 +88,10 @@ test('final discard can exhaust every wait without removing shape tenpai', () =>
   assert.deepEqual(findWaits(round.hand), [1, 4])
 })
 
-test('the default is ten draws and each selectable limit counts the automatic first draw', () => {
+test('the default is five draws and each selectable limit counts the automatic first draw', () => {
   const wall = makeWall(() => 0.5)
   assert.deepEqual(drawLimits, [5, 10, 15, 20, 32])
-  assert.equal(startRound(wall).remainingDraws, 9)
+  assert.equal(startRound(wall).remainingDraws, 4)
   const nonwinningWall = tiles([1, 2, 5, 7, ...wall.slice(4).map(tile => tile.rank)])
   for (const limit of drawLimits) {
     let round = startRound(nonwinningWall, limit)

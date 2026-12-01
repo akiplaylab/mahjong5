@@ -18,8 +18,8 @@ export type Round = {
   phase: 'playing' | 'won' | 'draw'
 }
 
-export const defaultDrawLimit = 10
-export const drawLimits = [5, defaultDrawLimit, 15, 20, 32] as const
+export const defaultDrawLimit = 5
+export const drawLimits = [5, 10, 15, 20, 32] as const
 export type DrawLimit = typeof drawLimits[number]
 
 export function makeWall(random = Math.random): Tile[] {
