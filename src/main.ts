@@ -41,6 +41,7 @@ let soundOn = read('sound') !== 'off'
 let drawLimit = drawLimits.find(limit => String(limit) === read('drawLimit')) ?? defaultDrawLimit
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round
+let winBurstCleanup: number | undefined
 
 function renderSetting<T>(
   name: string,
@@ -109,6 +110,44 @@ function renderHand(newGroups: Group[]) {
   }))
 }
 
+function showWinBurst() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const firstTile = hand.firstElementChild as HTMLElement
+  const lastTile = hand.lastElementChild as HTMLElement
+  const left = firstTile.offsetLeft
+  const right = lastTile.offsetLeft + lastTile.offsetWidth
+  const center = (left + right) / 2
+  const burst = document.createElement('div')
+  burst.className = 'win-burst'
+  burst.setAttribute('aria-hidden', 'true')
+
+  const hues = [44, 52, 326, 190, 268]
+  const count = 12
+  for (let index = 0; index < count; index++) {
+    const star = document.createElement('span')
+    const angle = (index + .5) * Math.PI * 2 / count
+    const variation = index % 3
+    const x = Math.cos(angle) * ((right - left) / 2 + 10 + variation * 4)
+    const y = Math.sin(angle) * (hand.clientHeight / 2 + 4 + variation * 2)
+    const endX = Math.max(8, Math.min(hand.clientWidth - 8, center + x)) - center
+    star.textContent = index % 2 ? '✦' : '★'
+    star.style.left = `${center}px`
+    star.style.setProperty('--from-x', `${endX * .68}px`)
+    star.style.setProperty('--from-y', `${y * .68}px`)
+    star.style.setProperty('--to-x', `${endX}px`)
+    star.style.setProperty('--to-y', `${y}px`)
+    star.style.setProperty('--hue', String(hues[index % hues.length]))
+    burst.append(star)
+  }
+
+  hand.append(burst)
+  winBurstCleanup = window.setTimeout(() => {
+    burst.remove()
+    winBurstCleanup = undefined
+  }, 900)
+}
+
 function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: boolean) {
   const newGroups = [...completedGroups(held(round))]
     .filter(([key]) => !previousGroups.has(key)).map(([, group]) => group)
@@ -133,6 +172,7 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   renderHand(newGroups)
+  if (round.phase === 'won') showWinBurst()
 
   if (!soundOn) return
   if (round.drawn && playDraw) play('draw', delay)
@@ -143,6 +183,8 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
 }
 
 function newRound(playDraw: boolean) {
+  window.clearTimeout(winBurstCleanup)
+  winBurstCleanup = undefined
   round = startRound(undefined, drawLimit)
   discards.replaceChildren()
   showRound(new Map(), 0, playDraw)
