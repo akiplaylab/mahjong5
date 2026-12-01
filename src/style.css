@@ -46,6 +46,17 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   white-space: nowrap;
 }
 #open-settings { display: grid; place-items: center; min-width: 44px; padding: 0; }
+.top-actions { display: flex; gap: 8px; }
+.home-tiles {
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1.3vw, 10px);
+  margin: clamp(28px, 7vw, 56px) var(--table-padding) 24px;
+}
+.home-tiles .tile { width: min(16%, 72px); }
+.home-tiles .tile:nth-child(4) { margin-inline-start: clamp(4px, 2vw, 16px); }
+#home .primary-button { min-width: min(200px, 100%); }
+#home .stats { justify-content: center; padding-bottom: var(--table-padding); }
 #settings {
   width: min(320px, calc(100% - 24px));
   padding: 20px;
@@ -246,7 +257,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   background: #8be0b8;
 }
 .legend span + span::before { background: #eab65c; }
-.again {
+.primary-button {
   display: block;
   min-height: 44px;
   margin: 14px auto 0;
@@ -257,7 +268,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   color: #fff;
   font-weight: 750;
 }
-.again:hover { background: #194c32; }
+.primary-button:hover { background: #194c32; }
 .flight { position: fixed; z-index: 5; pointer-events: none; transform-origin: top left; }
 @keyframes arrive {
   from { opacity: .25; translate: 13px -12px; }
