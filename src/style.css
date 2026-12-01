@@ -174,6 +174,33 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   pointer-events: none;
   animation: win 900ms 280ms ease-out both;
 }
+.win-burst {
+  position: absolute;
+  inset: -9px 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.win-burst span {
+  position: absolute;
+  top: 50%;
+  line-height: 1;
+  font-size: clamp(11px, 3vw, 16px);
+  color: hsl(var(--hue), 90%, 60%);
+  text-shadow: 0 0 3px #fff;
+  animation: win-burst 670ms 200ms ease-out both;
+}
+@keyframes win-burst {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--from-x)), calc(-50% + var(--from-y))) scale(.7);
+  }
+  23% { opacity: .95; }
+  58% { opacity: .8; }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--to-x)), calc(-50% + var(--to-y))) rotate(40deg) scale(.25);
+  }
+}
 [data-celebration="2"] {
   --win-light: radial-gradient(ellipse, #fff4c7, #f8e28c99 32%, transparent 65%);
 }
@@ -241,6 +268,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .win-burst { display: none; }
   .tile, .hand button { transition: none; }
   .drawn { --arrival: none; }
   .flash-meld { --meld: still-flash 420ms var(--meld-delay, 180ms) ease-out; }
