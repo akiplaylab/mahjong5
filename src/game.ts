@@ -1,13 +1,18 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; meld: Group }
+export type WinResult = Win & {
+  yaku: string[]
+  han: 0 | 1 | 2 | 3 | null
+  celebration: 0 | 1 | 2 | 3 | 'chinroutou' | 'tenhou'
+}
 export type Round = {
   wall: Tile[]
   remainingDraws: number
   hand: Tile[]
   drawn: Tile | undefined
   discards: Tile[]
-  win: Win | undefined
+  win: WinResult | undefined
   phase: 'playing' | 'won' | 'draw'
 }
 
@@ -74,12 +79,36 @@ export function completedGroups(tiles: Tile[]): Map<string, Group> {
   return groups
 }
 
+export function scoreWin(win: Win, firstDraw: boolean): WinResult {
+  const tiles = [...win.meld.tiles, ...win.pair.tiles]
+  const terminal = (tile: Tile) => tile.rank === 1 || tile.rank === 9
+  const chinroutou = tiles.every(terminal)
+  if (firstDraw || chinroutou) {
+    const yaku = []
+    if (firstDraw) yaku.push('天和')
+    if (chinroutou) yaku.push('清老頭')
+    return { ...win, yaku, han: null, celebration: firstDraw ? 'tenhou' : 'chinroutou' }
+  }
+
+  const triplet = win.meld.tiles.every(tile => tile.rank === win.meld.tiles[0].rank)
+  const tanyao = tiles.every(tile => !terminal(tile))
+  const junchan = !triplet && win.meld.tiles.some(terminal) && win.pair.tiles.every(terminal)
+  if (junchan) return { ...win, yaku: ['純全帯么九'], han: 3, celebration: 3 }
+
+  const yaku = []
+  if (tanyao) yaku.push('断么九')
+  if (triplet) yaku.push('対々和')
+  const han = triplet ? (tanyao ? 3 : 2) : (tanyao ? 1 : 0)
+  return { ...win, yaku, han, celebration: han }
+}
+
 function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number): Round {
   if (remainingDraws === 0) {
     return { hand, wall, discards, remainingDraws, drawn: undefined, win: undefined, phase: 'draw' }
   }
   const [drawn, ...remaining] = wall
-  const win = findWin([...hand, drawn])
+  const groups = findWin([...hand, drawn])
+  const win = groups && scoreWin(groups, discards.length === 0)
   return { hand, drawn, wall: remaining, discards, win, remainingDraws: remainingDraws - 1,
     phase: win ? 'won' : 'playing' }
 }

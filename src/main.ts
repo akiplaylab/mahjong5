@@ -1,5 +1,5 @@
 import './style.css'
-import { muteAudio, play, unlockAudio } from './audio'
+import { muteAudio, play, playWin, unlockAudio } from './audio'
 import { completedGroups, defaultDrawLimit, discard, drawLimits, held, startRound } from './game'
 import type { Group, Round, Tile } from './game'
 
@@ -8,6 +8,7 @@ const discards = document.querySelector<HTMLDivElement>('#discards')!
 const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
 const status = document.querySelector('#status')!
+const result = document.querySelector<HTMLElement>('#result')!
 const player = document.querySelector('#player')!
 const legend = document.querySelector<HTMLDivElement>('#legend')!
 const again = document.querySelector<HTMLButtonElement>('#again')!
@@ -119,6 +120,12 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   wins.textContent = String(totalWins)
   status.textContent = round.phase === 'won' ? '和了！' : round.phase === 'draw' ? '流局' : ''
+  result.textContent = round.win
+    ? [...round.win.yaku, round.win.han === null ? '役満' : `${round.win.han} 翻`].join(' ・ ')
+    : ''
+  result.hidden = !round.win
+  if (round.win) player.setAttribute('data-celebration', String(round.win.celebration))
+  else player.removeAttribute('data-celebration')
   player.classList.toggle('won', round.phase === 'won')
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
@@ -129,7 +136,7 @@ function showRound(previousGroups: Map<string, Group>, delay: number, playDraw: 
   const newPair = newGroups.some(group => group.kind === 'pair')
   if (newPair) play('pair', delay + .13)
   if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
-  if (round.phase === 'won') play('win', delay + .36)
+  if (round.win) playWin(round.win.celebration, delay + .36)
 }
 
 function newRound(playDraw: boolean) {
