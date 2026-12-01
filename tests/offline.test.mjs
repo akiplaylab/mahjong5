@@ -83,7 +83,7 @@ async function useWalls(context, walls) {
   }, walls)
 }
 
-test('未プレイからオフラインで再起動し、全牌とゲーム機能を利用できる', () => fresh(async (context, page) => {
+test('未プレイからオフラインで再起動し、ゲーム機能を利用できる', () => fresh(async (context, page) => {
   await useWalls(context, [[0, 4, 8, 12, 16, 13]])
   await page.goto(origin + production)
   await waitStatus(page)
@@ -93,17 +93,6 @@ test('未プレイからオフラインで再起動し、全牌とゲーム機�
   page = await context.newPage()
   await page.goto(origin + production)
   await waitStatus(page)
-
-  const tiles = [...original.keys()].filter(path => /\/((man|pin|sou)[1-9])-.*\.svg$/.test(path))
-  const ranks = ['man', 'pin', 'sou'].flatMap(suit => Array.from({ length: 9 }, (_, i) => `${suit}${i + 1}`))
-  assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), ranks.sort())
-  await page.evaluate(async paths => {
-    await Promise.all(paths.map(path => {
-      const image = new Image()
-      image.src = path
-      return image.decode()
-    }))
-  }, tiles)
 
   await page.click('#open-settings')
   for (const [label, suit] of [['筒子', 'pin'], ['索子', 'sou'], ['萬子', 'man'], ['索子', 'sou']]) {
@@ -126,6 +115,34 @@ test('未プレイからオフラインで再起動し、全牌とゲーム機�
   assert.equal(await page.locator('#remaining').textContent(), '4')
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
 }))
+
+for (const [label, base] of [['本番', production], ['PR プレビュー', preview]]) {
+  test(`${label}で全 34 種類の牌画像を事前取得し、オフラインでデコードできる`, () => fresh(async (context, page) => {
+    const output = base === production ? original : previewFiles
+    const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
+    const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
+      .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
+    assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), names.sort())
+
+    await page.goto(origin + base)
+    await waitStatus(page)
+    await page.close()
+    await context.setOffline(true)
+    page = await context.newPage()
+    await page.goto(origin + base)
+    await waitStatus(page)
+
+    await page.evaluate(async paths => {
+      await Promise.all(paths.map(async path => {
+        const cached = await caches.match(path)
+        if (!cached?.ok) throw new Error(`Tile missing from Cache Storage: ${path}`)
+        const image = new Image()
+        image.src = path
+        await image.decode()
+      }))
+    }, tiles.map(path => base + path))
+  }))
+}
 
 test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、消音と再プレイが機能する', () => fresh(async (context, page) => {
   const tenpai = [4, 8, 20, 21, 24, 25, 28, 29, 32]
@@ -182,6 +199,7 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
 }))
 
 test('保存済みのツモ上限を維持し、不正な設定は 5 回として扱う', () => fresh(async (context, page) => {
+  await context.addInitScript(() => { Math.random = () => .999 })
   await page.goto(origin + production)
   assert.equal(await page.locator('#remaining').textContent(), '4')
   for (const [saved, remaining] of [['10', '9'], ['invalid', '4']]) {
