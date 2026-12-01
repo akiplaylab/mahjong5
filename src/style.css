@@ -152,6 +152,9 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .won #status { color: #236342; }
 .round-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 #result { font-size: .875rem; font-weight: 650; }
+.waits, .wait-tiles { display: inline-flex; align-items: center; gap: 4px; }
+.waits { gap: 8px; font-size: .875rem; font-weight: 650; }
+.wait-tiles .tile { width: 25px; }
 .hand {
   display: flex;
   justify-content: center;
@@ -174,6 +177,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .flash-both { --meld-delay: 290ms; }
 .win-meld { border-color: #a0e8c5; outline: 2px solid #8be0b8; outline-offset: -3px; }
 .win-pair { border-color: #ffe19f; outline: 2px solid #eab65c; outline-offset: -3px; }
+.tenpai .hand .tile { box-shadow: 0 0 13px #e9ffffb3; }
 .won .hand::before {
   content: "";
   position: absolute;
