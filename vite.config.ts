@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => ({
   base: mode === 'pages-test'
     ? `/mahjong5/test/pr-${previewNumber}/`
     : mode === 'production' ? '/mahjong5/' : '/',
-  build: { assetsInlineLimit: 0 },
+  build: { assetsInlineLimit: 0, copyPublicDir: false },
   plugins: [offline(), ...(mode === 'pages-test' ? [{
     name: 'pages-preview',
     transformIndexHtml: () => [

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
 import type { Plugin } from 'vite'
 
 export function offline(): Plugin {
@@ -11,7 +12,15 @@ export function offline(): Plugin {
     generateBundle: {
       order: 'post',
       async handler(_options, bundle) {
-        const base = this.environment.config.base
+        const { base, publicDir } = this.environment.config
+        if (publicDir && existsSync(publicDir)) {
+          const entries = await readdir(publicDir, { recursive: true, withFileTypes: true })
+          for (const entry of entries.filter(entry => entry.isFile())) {
+            const path = join(entry.parentPath, entry.name)
+            const fileName = relative(publicDir, path).split(sep).join('/')
+            this.emitFile({ type: 'asset', fileName, source: await readFile(path) })
+          }
+        }
         const noticeFiles = ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(fileName => ({
           fileName, url: new URL(`../${fileName}`, import.meta.url),
         }))
