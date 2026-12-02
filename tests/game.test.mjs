@@ -126,19 +126,12 @@ test('chun completes pairs and triplets without extending a number sequence', ()
   assert.deepEqual(findWaits(tiles([1, 1, chun, chun]), true), [1, chun])
   assert.deepEqual(findWaits(tiles([chun, chun, chun, chun]), true), [])
   assert.deepEqual(findWaits(tiles([2, 3, 4, chun]), false), [])
-  for (const [ranks, yaku] of [
-    [[2, 3, 4, chun, chun], ['門前清自摸和']],
-    [[7, 8, 9, chun, chun], ['門前清自摸和']],
-    [[chun, chun, chun, 9, 9], ['門前清自摸和', '対々和']],
-  ]) {
-    assert.deepEqual(scoreWin(findWin(tiles(ranks)), false).yaku, yaku)
-  }
   const round = startRound(tiles([2, 3, 4, chun, 8, chun]), 'all')
   const won = discard(round, round.drawn.id)
   assert.equal(won.phase, 'won')
   assert.equal(won.wall.length, 0)
-  assert.deepEqual(won.win.yaku, ['門前清自摸和'])
-  assert.deepEqual(startRound(tiles([2, 3, 4, chun, chun])).win.yaku, ['天和'])
+  assert.deepEqual(won.win.yaku, ['門前清自摸和', '混一色'])
+  assert.equal(won.win.han, 4)
 })
 
 test('a win on the configured final draw takes priority with tiles still in the wall', () => {
@@ -156,7 +149,7 @@ test('scores one to four han, including menzen tsumo and stacked normal yaku', (
   const cases = [
     [[1, 2, 3, 4, 4], [], 1],
     [[2, 3, 4, 9, 9], [], 1],
-    [[2, 3, 4, 6, 6], ['断么九'], 2],
+    [[2, 3, 4, 5, 5], ['断么九'], 2],
     [[3, 3, 3, 9, 9], ['対々和'], 3],
     [[3, 3, 3, 7, 7], ['断么九', '対々和'], 4],
     [[1, 2, 3, 9, 9], ['純全帯么九'], 4],
@@ -188,6 +181,30 @@ test('the automatic first draw alone qualifies for tenhou at every draw limit', 
     assert.equal(double.win.han, null)
     assert.equal(double.win.celebration, 'tenhou')
   }
+})
+
+test('scores each red dragon yaku and caps only the celebration level', () => {
+  const chun = chunRank
+  const cases = [
+    [[2, 3, 4, chun, chun], ['混一色'], 4],
+    [[1, 2, 3, chun, chun], ['混全帯么九', '混一色'], 6],
+    [[7, 8, 9, chun, chun], ['混全帯么九', '混一色'], 6],
+    [[2, 2, 2, chun, chun], ['対々和', '混一色'], 6],
+    [[5, 5, chun, chun, chun], ['中', '対々和', '混一色'], 7],
+    [[1, 1, 1, chun, chun], ['対々和', '混老頭', '混一色'], 8],
+    [[1, 1, chun, chun, chun], ['中', '対々和', '混老頭', '混一色'], 9],
+  ]
+  for (const [ranks, yaku, han] of cases) {
+    const result = scoreWin(findWin(tiles(ranks)), false)
+    assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku], ranks.join(','))
+    assert.equal(result.han, han, ranks.join(','))
+    assert.equal(result.celebration, 4, ranks.join(','))
+  }
+
+  const first = startRound(tiles([1, 1, chun, chun, chun]))
+  assert.deepEqual(first.win.yaku, ['天和'])
+  assert.equal(first.win.han, null)
+  assert.equal(first.win.celebration, 'tenhou')
 })
 
 test('recognizes overlapping groups and keeps their keys stable across equivalent copies', () => {
