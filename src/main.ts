@@ -338,12 +338,15 @@ function settingTile(name: string, text: string) {
   return label
 }
 
-function installTileComparison(comparisonImages: Record<string, string>, originalV2WithPinV3: Record<string, string>) {
+function installTileComparison({
+  comparisonImages, originalV2WithPinV3, originalV2WithPinV4,
+}: typeof import('./comparison-tiles')) {
   const designs = [
     { id: 'A', label: 'A：現行', directory: './tiles/', images: currentTileImages },
     { id: 'B', label: 'B：オリジナル v1', directory: '../comparison/original-v1/', images: comparisonImages },
     { id: 'C', label: 'C：オリジナル v2', directory: '../comparison/original-v2/', images: comparisonImages },
     { id: 'D', label: 'D：オリジナル v2 + 筒子 v3', directory: '../comparison/original-v2/', images: originalV2WithPinV3 },
+    { id: 'E', label: 'E：オリジナル v2 + 筒子 v4', directory: '../comparison/original-v2/', images: originalV2WithPinV4 },
   ]
   const design = designs.find(option => option.id === read('tileDesign')) ?? designs[0]
   tileImageDirectory = design.directory
@@ -413,8 +416,8 @@ prepareOffline()
 }
 
 if (import.meta.env.MODE === 'pages-test') {
-  void import('./comparison-tiles').then(({ comparisonImages, originalV2WithPinV3 }) => {
-    installTileComparison(comparisonImages, originalV2WithPinV3)
+  void import('./comparison-tiles').then(tiles => {
+    installTileComparison(tiles)
     initialize()
   })
 } else {

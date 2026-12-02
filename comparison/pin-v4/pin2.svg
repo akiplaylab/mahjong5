@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="90" viewBox="0 0 66 90">
+  <title>二筒</title>
+  <desc>Mahjong5 original pinzu v4 geometric artwork; ring radii interpolated between original v2 and v3, no source tile artwork traced.</desc>
+  <rect x="0.5" y="0.5" width="65" height="89" rx="4" fill="#FFFFFF" stroke="#A1A6A3" stroke-width="1"/>
+  <g transform="translate(33 28.5) scale(1.54)"><circle r="10" fill="#182D42"/><circle r="7.6" fill="#FFFFFF"/><circle r="5.85" fill="#182D42"/><circle r="2.3" fill="#FFFFFF"/></g>
+  <g transform="translate(33 61.5) scale(1.54)"><circle r="10" fill="#182D42"/><circle r="7.6" fill="#FFFFFF"/><circle r="5.85" fill="#182D42"/><circle r="2.3" fill="#FFFFFF"/></g>
+</svg>

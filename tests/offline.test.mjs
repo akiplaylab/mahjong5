@@ -133,10 +133,11 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
       .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
-    const expected = base === production ? names : [...names, ...names, ...names, ...names.filter(name => name.startsWith('pin'))]
+    const pins = names.filter(name => name.startsWith('pin'))
+    const expected = base === production ? names : [...names, ...names, ...names, ...pins, ...pins]
     assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), expected.sort())
     if (base === production) {
-      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v[12]|pin-v3/)
+      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v[12]|pin-v[34]/)
       assert.ok(!output.has('NOTICE.md') && !output.has('ARPHICPL.TXT'))
       assert.ok(![...output.keys()].some(path => path.startsWith('original-v2/')))
     } else {
@@ -190,6 +191,7 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   const original = page.getByLabel('B：オリジナル v1')
   const originalV2 = page.getByLabel('C：オリジナル v2')
   const withPinV3 = page.getByLabel('D：オリジナル v2 + 筒子 v3')
+  const withPinV4 = page.getByLabel('E：オリジナル v2 + 筒子 v4')
   const switchDesign = async (choice, group, expectedCount, onlyPins = false) => {
     await open()
     const facesBefore = await snapshot()
@@ -218,6 +220,7 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   await switchDesign(original, '#discards .tile', 1)
   await switchDesign(originalV2, '#discards .tile', 1)
   await switchDesign(withPinV3, '#discards .tile', 1, true)
+  await switchDesign(withPinV4, '#discards .tile', 1, true)
   for (let i = 1; i < 5; i++) await page.locator('#hand .drawn').click()
   await switchDesign(originalV2, '#wait-tiles .tile', 2, true)
   await switchDesign(current, '#wait-tiles .tile', 2)
@@ -227,9 +230,10 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   await switchDesign(original, '#hand .win-meld', 3)
   await switchDesign(originalV2, '#hand .win-meld', 3)
   await switchDesign(withPinV3, '#hand .win-meld', 3, true)
+  await switchDesign(withPinV4, '#hand .win-meld', 3, true)
   await page.reload()
   await open()
-  assert.ok(await withPinV3.isChecked())
+  assert.ok(await withPinV4.isChecked())
   assert.ok(await page.getByLabel('筒子', { exact: true }).isChecked())
   assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
   assert.equal(await page.locator('#home-wins').textContent(), '1')
@@ -384,13 +388,22 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.setViewportSize({ width: 768, height: 1024 })
   await page.goto(origin + production)
   await waitStatus(page)
+  const closeSettings = async press => {
+    const dialog = page.locator('#settings')
+    await dialog.evaluate(element => {
+      delete element.dataset.closed
+      element.addEventListener('close', () => { element.dataset.closed = 'true' }, { once: true })
+    })
+    await press()
+    await page.locator('#settings[data-closed="true"]').waitFor({ state: 'attached' })
+  }
   assert.equal(await page.locator('#home-tiles .tile').count(), 5)
   assert.deepEqual(await page.evaluate(() => window.tones), [])
   await page.locator('#open-settings').press('Enter')
   const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
   assert.ok(await maxDraws.isVisible())
   await page.getByLabel('10 回', { exact: true }).check()
-  await page.getByRole('button', { name: '閉じる' }).press('Enter')
+  await closeSettings(() => page.getByRole('button', { name: '閉じる' }).press('Enter'))
   assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
 
   await page.locator('#play').press('Enter')
@@ -403,7 +416,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.ok(await page.locator('#offline').isVisible())
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
-  await page.keyboard.press('Escape')
+  await closeSettings(() => page.keyboard.press('Escape'))
   await page.locator('#hand button.drawn').click()
   await page.locator('#return-home').press('Enter')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'play')
@@ -422,7 +435,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   await page.locator('#open-settings').press('Enter')
   await page.getByLabel('5 回', { exact: true }).check()
-  await page.keyboard.press('Escape')
+  await closeSettings(() => page.keyboard.press('Escape'))
   await page.locator('#play').press('Enter')
   for (let count = 0; count < 4; count++) await page.locator('#hand button.drawn').click()
   assert.equal(await page.locator('#remaining').textContent(), '0')

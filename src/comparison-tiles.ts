@@ -10,7 +10,18 @@ comparisonImages['../comparison/original-v2/ji6.svg'] = import.meta.env.BASE_URL
 const pinV3Images = import.meta.glob<string>('../comparison/pin-v3/pin*.svg', {
   eager: true, query: '?url', import: 'default',
 })
-export const originalV2WithPinV3 = {
-  ...comparisonImages,
-  ...Object.fromEntries(Object.entries(pinV3Images).map(([path, url]) => [path.replace('/pin-v3/', '/original-v2/'), url])),
+const pinV4Images = import.meta.glob<string>('../comparison/pin-v4/pin*.svg', {
+  eager: true, query: '?url', import: 'default',
+})
+
+function originalV2WithPinImages(pinImages: Record<string, string>) {
+  const images = { ...comparisonImages }
+  for (const [path, url] of Object.entries(pinImages)) {
+    const fileName = path.slice(path.lastIndexOf('/') + 1)
+    images[`../comparison/original-v2/${fileName}`] = url
+  }
+  return images
 }
+
+export const originalV2WithPinV3 = originalV2WithPinImages(pinV3Images)
+export const originalV2WithPinV4 = originalV2WithPinImages(pinV4Images)
