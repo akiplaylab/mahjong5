@@ -146,13 +146,15 @@ function clearWinCutIn() {
   particles.replaceChildren()
 }
 
-function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string) {
+function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number) {
   clearWinCutIn()
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   const duration = reducedMotion ? 950 : profile.duration
+  const delay = reducedMotion ? 0 : (drawDelay + profile.visualDelay) * 1000
   cutIn.dataset.stage = String(profile.stage)
   cutInTitle.textContent = title
   cutInDetail.textContent = detail
+  cutIn.style.setProperty('--cut-delay', `${delay}ms`)
   cutIn.style.setProperty('--cut-duration', `${duration}ms`)
   cutIn.style.setProperty('--cut-size', `${profile.size}rem`)
   cutIn.style.setProperty('--cut-highlight', profile.palette[0])
@@ -171,13 +173,13 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
       star.style.fontSize = `${.64 + (index % 4) * .18 + profile.glow * .5}rem`
       star.style.setProperty('--star-x', `${Math.cos(angle) * distance * 53}vw`)
       star.style.setProperty('--star-y', `${(Math.sin(angle) * distance + profile.rise) * 48}vh`)
-      star.style.setProperty('--star-delay', `${index % 5 * 28}ms`)
+      star.style.setProperty('--star-delay', `${profile.particleDelay + (index % 5) * 42}ms`)
       particles.append(star)
     }
   }
 
   cutIn.hidden = false
-  cutInCleanup = window.setTimeout(clearWinCutIn, duration)
+  cutInCleanup = window.setTimeout(clearWinCutIn, delay + duration)
 }
 
 function renderWins() {
@@ -218,14 +220,17 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   again.hidden = round.phase === 'playing'
   renderHand(round, newGroups)
   const profile = win ? selectWinProfile(win) : undefined
-  if (profile) showWinCutIn(profile, title || 'ツモ！', (title === '役満' ? yaku : han).join(' ・ '))
+  if (profile) showWinCutIn(profile, title || 'ツモ！', (title === '役満' ? yaku : han).join(' ・ '), delay)
 
   if (!soundOn) return
   if (round.drawn) play('draw', delay)
+  if (profile) {
+    playWin(profile, delay)
+    return
+  }
   const newPair = newGroups.some(group => group.kind === 'pair')
   if (newPair) play('pair', delay + .13)
   if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
-  if (profile) playWin(profile, delay + .16)
   if (isDraw) play('roundEnd', delay + .08)
 }
 

@@ -90,11 +90,31 @@ async function useWalls(context, walls) {
     const random = Math.random
     Math.random = () => swaps.shift() ?? random()
     window.tones = []
+    window.toneSchedules = []
+    const envelopes = new WeakMap()
+    const oscillatorGains = new WeakMap()
+    for (const method of ['setValueAtTime', 'exponentialRampToValueAtTime', 'linearRampToValueAtTime']) {
+      const schedule = AudioParam.prototype[method]
+      AudioParam.prototype[method] = function (value, time) {
+        const events = envelopes.get(this) ?? []
+        events.push({ method, value, time })
+        envelopes.set(this, events)
+        return schedule.call(this, value, time)
+      }
+    }
+    const connect = OscillatorNode.prototype.connect
+    OscillatorNode.prototype.connect = function (destination, ...args) {
+      if (destination instanceof GainNode) oscillatorGains.set(this, destination.gain)
+      return connect.call(this, destination, ...args)
+    }
     const start = OscillatorNode.prototype.start
     const stop = OscillatorNode.prototype.stop
     window.canceledTones = 0
     OscillatorNode.prototype.start = function (...args) {
       window.tones.push(this.frequency.value)
+      window.toneSchedules.push({
+        pitch: this.frequency.value, start: args[0], envelope: envelopes.get(oscillatorGains.get(this)),
+      })
       return start.apply(this, args)
     }
     OscillatorNode.prototype.stop = function (...args) {
@@ -392,7 +412,7 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   assert.deepEqual(errors, [])
 }))
 
-test('和了区分と役満名を画面幅ごとに確認し、動きを減らす設定で花火を省く', () => fresh(async (context, page) => {
+test('和了区分・役満・音量エンベロープと動きを減らす設定を画面幅ごとに確認する', () => fresh(async (context, page) => {
   const cases = [
     { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: '4', title: '', width: 1280, height: 800 },
     { tiles: [0, 4, 8, 36, 37], han: 6, yaku: '混全帯么九 ・ 混一色', stage: 'haneman', title: '跳満', width: 568, height: 320 },
@@ -408,7 +428,9 @@ test('和了区分と役満名を画面幅ごとに確認し、動きを減ら�
   for (const { han, yaku, stage, title, width, height, firstDraw } of cases) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: han === 7 ? 'reduce' : 'no-preference' })
+    const beforePlay = await page.evaluate(() => window.toneSchedules.length)
     await page.click('#play')
+    const firstWinTone = firstDraw ? beforePlay : await page.evaluate(() => window.toneSchedules.length)
     if (!firstDraw) await page.locator('#hand button.drawn').click()
     assert.equal(await page.locator('#status').textContent(), 'ツモ！')
     assert.equal(await page.locator('#player').getAttribute('data-celebration'), stage)
@@ -430,7 +452,29 @@ test('和了区分と役満名を画面幅ごとに確認し、動きを減ら�
       assert.ok(await page.locator('#result').isVisible())
       assert.equal(await page.locator('#hand .tile').count(), 5)
     }
-    if (double) assert.ok(await page.evaluate(() => window.tones.some(tone => Math.round(tone) === 131)))
+    const winTones = await page.evaluate(from => window.toneSchedules.slice(from), firstWinTone)
+    const expectedCount = double ? 9 : { 4: 6, haneman: 7, baiman: 8, chinroutou: 5, tenhou: 6 }[stage]
+    const drawIndex = firstDraw ? 0 : 2
+    assert.equal(winTones.length, drawIndex + 1 + expectedCount)
+    if (!firstDraw) assert.deepEqual(winTones.slice(0, drawIndex).map(tone => tone.pitch), [155, 390])
+    const draw = winTones[drawIndex]
+    assert.equal(draw.pitch, 620)
+    const fanfare = winTones.slice(drawIndex + 1)
+    const soundDelay = fanfare[0].start - draw.start
+    assert.ok(soundDelay >= .18 && soundDelay <= .24)
+    if (double) assert.ok(fanfare.some(tone => Math.round(tone.pitch) === 131))
+    let combinedPeak = 0
+    for (const { envelope, start } of fanfare) {
+      const [onset, peak, end] = envelope
+      assert.equal(onset.time, start)
+      assert.equal(peak.method, 'exponentialRampToValueAtTime')
+      assert.ok(peak.time - onset.time >= .079 && peak.time - onset.time <= .15)
+      assert.ok(end.time > peak.time)
+      assert.equal(end.method, 'linearRampToValueAtTime')
+      assert.equal(end.value, 0)
+      combinedPeak += peak.value
+    }
+    assert.ok(combinedPeak > 0 && combinedPeak <= .220001)
     const layout = await page.evaluate(() => {
       const boxes = ['#result', '#hand', '#again'].map(selector =>
         document.querySelector(selector).getBoundingClientRect())
@@ -438,13 +482,31 @@ test('和了区分と役満名を画面幅ごとに確認し、動きを減ら�
         boxes[0].bottom <= boxes[1].top && boxes[1].bottom <= boxes[2].top
     })
     assert.ok(layout)
-    if (process.env.WIN_SCREENSHOTS && [4, 6, 8, undefined].includes(han)) {
-      await cutIn.evaluate(element => {
-        for (const animation of element.getAnimations({ subtree: true })) {
-          animation.pause()
-          animation.currentTime = 510
+    if (han === 8) {
+      const timing = await cutIn.evaluate(element => {
+        const fade = element.getAnimations().find(animation => animation.animationName === 'cut-in-fade')
+        const star = element.querySelector('#win-particles span').getAnimations()[0]
+        const fullOpacity = fade.effect.getKeyframes().find(frame => Number(frame.opacity) === 1)
+        return {
+          rise: fullOpacity.computedOffset * fade.effect.getTiming().duration,
+          particleDelay: star.effect.getTiming().delay - fade.effect.getTiming().delay,
         }
       })
+      assert.ok(timing.rise >= 400 && timing.rise <= 600)
+      assert.ok(timing.particleDelay >= 220 && timing.particleDelay <= 450)
+    }
+    if (process.env.WIN_SCREENSHOTS && [4, 6, 8, undefined].includes(han)) {
+      const frame = time => cutIn.evaluate((element, currentTime) => {
+        for (const animation of element.getAnimations({ subtree: true })) {
+          animation.pause()
+          animation.currentTime = currentTime
+        }
+      }, time)
+      if (han === 8) {
+        await frame(390)
+        await page.screenshot({ path: join(process.env.WIN_SCREENSHOTS, 'baiman-intro.png') })
+      }
+      await frame(1030)
       await page.screenshot({
         path: join(process.env.WIN_SCREENSHOTS, `${stage}-${han ?? (firstDraw && width === 320 ? 'double' : 'yakuman')}.png`),
       })

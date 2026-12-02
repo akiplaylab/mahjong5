@@ -10,6 +10,11 @@ type Profile = {
   rays: number
   glow: number
   duration: number
+  soundDelay: number
+  soundAttack: number
+  soundPeak: number
+  visualDelay: number
+  particleDelay: number
   palette: readonly [string, string, ...string[]]
   symbols: readonly [string, ...string[]]
   cue: WinCue
@@ -17,6 +22,7 @@ type Profile = {
 
 const base: Profile = {
   count: 12, spread: .68, rise: 0, size: 3.1, rays: 0, glow: .34, duration: 1350,
+  soundDelay: .19, soundAttack: .11, soundPeak: .22, visualDelay: .045, particleDelay: 240,
   palette: ['#fff6c7', '#ffcf69'], symbols: ['✦', '★'], cue: 'win',
 }
 

@@ -20,6 +20,13 @@ test('selects distinct shared celebration profiles and combines both yakuman eff
     ['win', 'win1', 'win2', 'win3', 'mangan', 'haneman', 'baiman', 'sanbaiman'])
   assert.deepEqual(profiles.map(profile => profile.count), [12, 12, 12, 12, 16, 20, 26, 32])
   assert.deepEqual(get(13), get(4))
+  for (const stage of [...stages, 'tenhou', 'chinroutou']) {
+    const profile = get(stage)
+    assert.ok(profile.visualDelay < profile.soundDelay)
+    assert.ok(profile.soundDelay < profile.visualDelay + profile.particleDelay / 1000)
+    assert.ok(profile.soundAttack >= .08 && profile.soundAttack <= .15)
+    assert.ok(profile.soundPeak > 0 && profile.soundPeak <= .25)
+  }
 
   const tenhou = get('tenhou', '天和')
   const chinroutou = get('chinroutou', '清老頭')

@@ -223,7 +223,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   overflow: hidden;
   pointer-events: none;
   background: radial-gradient(ellipse at center, rgb(8 22 17 / .3), rgb(8 22 17 / .52));
-  animation: cut-in-fade var(--cut-duration) both;
+  animation: cut-in-fade var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in::before, .win-cut-in::after {
   content: "";
@@ -238,13 +238,14 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
     radial-gradient(ellipse at 24% 60%, color-mix(in srgb, var(--cut-light-left) 66%, transparent), transparent 55%),
     radial-gradient(ellipse at 80% 40%, color-mix(in srgb, var(--cut-light-right) 66%, transparent), transparent 55%);
   opacity: var(--cut-glow);
-  animation: cut-in-light var(--cut-duration) ease-out both;
+  animation: cut-in-light var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in::after {
   background: repeating-conic-gradient(from 16deg, transparent 0deg 11deg,
     var(--cut-highlight) 14deg, transparent 18deg 32deg);
   mask-image: radial-gradient(ellipse, transparent 7%, black 29%, transparent 74%);
   opacity: var(--cut-rays);
+  animation: cut-in-rays var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in-text {
   position: relative;
@@ -257,7 +258,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   line-height: 1.1;
   text-align: center;
   text-shadow: 0 .045em .07em #10251e, 0 0 .2em var(--cut-accent);
-  animation: cut-in-text var(--cut-duration) cubic-bezier(.16, .8, .25, 1) both;
+  animation: cut-in-text var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 #win-cut-in-title {
   display: block;
@@ -281,24 +282,31 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   line-height: 1;
   text-shadow: 0 0 .5em currentColor;
   animation: cut-in-star calc(var(--cut-duration) - var(--star-delay))
-    var(--star-delay) cubic-bezier(.12, .55, .35, 1) both;
+    calc(var(--cut-delay) + var(--star-delay)) ease-in-out both;
 }
 @keyframes cut-in-fade {
   0%, 100% { opacity: 0; }
-  12%, 72% { opacity: 1; }
+  10% { opacity: .14; }
+  34%, 70% { opacity: 1; }
 }
 @keyframes cut-in-text {
-  0% { transform: scale(.55); }
-  18% { transform: scale(1.12); }
-  34%, 100% { transform: scale(1); }
+  0% { opacity: .35; transform: scale(.93); }
+  36% { opacity: 1; transform: scale(1.03); }
+  64%, 100% { opacity: 1; transform: scale(1); }
 }
 @keyframes cut-in-light {
-  from { transform: scale(.72); }
-  to { transform: scale(1.05); }
+  0% { opacity: 0; transform: scale(.72); }
+  34%, 58% { opacity: var(--cut-glow); }
+  100% { opacity: .12; transform: scale(1.05); }
+}
+@keyframes cut-in-rays {
+  0%, 12% { opacity: 0; }
+  43%, 61% { opacity: var(--cut-rays); }
+  100% { opacity: 0; }
 }
 @keyframes cut-in-star {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
-  18%, 45% { opacity: 1; }
+  24%, 49% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--star-x), var(--star-y)) rotate(65deg) scale(.4); }
 }
 [data-celebration="2"] {
