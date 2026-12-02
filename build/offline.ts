@@ -11,6 +11,10 @@ export function offline(): Plugin {
       order: 'post',
       async handler(_options, bundle) {
         const base = this.environment.config.base
+        for (const fileName of ['NOTICE.md', 'ARPHICPL.TXT']) {
+          const source = await readFile(new URL(`../${fileName}`, import.meta.url))
+          this.emitFile({ type: 'asset', fileName, source })
+        }
         const assets = Object.keys(bundle).sort().map(path => {
           const output = bundle[path]
           const content = output.type === 'asset' ? output.source : output.code
