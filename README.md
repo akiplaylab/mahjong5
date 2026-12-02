@@ -38,7 +38,12 @@
 
 ## 牌画像の出典
 
-牌画像は全 34 種類のオリジナル SVG です。萬子・索子・字牌はオリジナル v2、二筒〜九筒は筒子 v4、一筒は v5 を使用しています。萬子と白以外の字牌は、AR PL KaitiM Big5 のグリフを SVG パスに加工したもので、Arphic Public License の条件で提供します。筒子・索子・白の正式なライセンス指定は未確定です。出典と変更内容は [NOTICE.md](NOTICE.md)、ライセンス原文は [ARPHICPL.TXT](ARPHICPL.TXT) を参照してください。公開サイトでもゲームの URL と同じディレクトリから両ファイルを参照できます。
+牌画像は全 34 種類のオリジナル SVG です。萬子・索子・字牌はオリジナル v2、二筒〜九筒は筒子 v4、一筒は v5 を使用しています。
+
+- 筒子・索子・白の 19 種（`pin1.svg`〜`pin9.svg`、`sou1.svg`〜`sou9.svg`、`ji6.svg`）には、プロジェクト管理者が保有する権利の範囲で [CC0 1.0 Universal（CC0-1.0）](https://creativecommons.org/publicdomain/zero/1.0/legalcode) を適用します。適用範囲はこの 19 種に限定され、第三者の権利やアプリ本体は対象外です。
+- 萬子と白以外の字牌 15 種（`man1.svg`〜`man9.svg`、`ji1.svg`〜`ji5.svg`、`ji7.svg`）は、AR PL KaitiM Big5 のグリフを SVG パスに加工したもので、Arphic Public License の条件で提供します。
+
+出典と変更内容は [NOTICE.md](NOTICE.md)、ライセンス原文は [CC0-1.0.txt](CC0-1.0.txt) と [ARPHICPL.TXT](ARPHICPL.TXT) を参照してください。公開サイトでもゲームの URL と同じディレクトリから各文書を参照できます。
 
 字牌のファイル名は `ji1.svg` から順に東・南・西・北・發・白・中です。ゲーム内では設定に応じて中（`ji7.svg`）を使います。
 

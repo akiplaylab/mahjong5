@@ -12,7 +12,7 @@ export function offline(): Plugin {
       order: 'post',
       async handler(_options, bundle) {
         const base = this.environment.config.base
-        const noticeFiles = ['NOTICE.md', 'ARPHICPL.TXT'].map(fileName => ({
+        const noticeFiles = ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(fileName => ({
           fileName, url: new URL(`../${fileName}`, import.meta.url),
         }))
         if (noticeFiles.some(({ url }) => existsSync(url))) {

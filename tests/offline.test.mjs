@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
@@ -128,7 +129,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
 }))
 
 for (const [label, base] of [['本番', production], ['PR プレビュー', preview]]) {
-  test(`${label}で全 34 種類の牌画像を事前取得し、オフラインでデコードできる`, () => fresh(async (context, page) => {
+  test(`${label}で全 34 種類の牌画像と権利文書をオフラインで利用できる`, () => fresh(async (context, page) => {
     const output = base === production ? original : previewFiles
     const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
@@ -152,6 +153,17 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
         await image.decode()
       }))
     }, tiles.map(path => base + path))
+
+    for (const file of ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt']) {
+      const source = await readFile(new URL(`../${file}`, import.meta.url))
+      assert.deepEqual(Buffer.from(output.get(file)), source)
+      const content = await page.evaluate(async path => {
+        const response = await fetch(path)
+        if (!response.ok) throw new Error(`Notice is unavailable offline: ${path}`)
+        return Array.from(new Uint8Array(await response.arrayBuffer()))
+      }, base + file)
+      assert.deepEqual(Buffer.from(content), source)
+    }
   }))
 }
 
@@ -299,13 +311,22 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.setViewportSize({ width: 768, height: 1024 })
   await page.goto(origin + production)
   await waitStatus(page)
+  const closeSettings = async press => {
+    const dialog = page.locator('#settings')
+    await dialog.evaluate(element => {
+      delete element.dataset.closed
+      element.addEventListener('close', () => { element.dataset.closed = 'true' }, { once: true })
+    })
+    await press()
+    await page.locator('#settings[data-closed="true"]').waitFor({ state: 'attached' })
+  }
   assert.equal(await page.locator('#home-tiles .tile').count(), 5)
   assert.deepEqual(await page.evaluate(() => window.tones), [])
   await page.locator('#open-settings').press('Enter')
   const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
   assert.ok(await maxDraws.isVisible())
   await page.getByLabel('10 回', { exact: true }).check()
-  await page.getByRole('button', { name: '閉じる' }).press('Enter')
+  await closeSettings(() => page.getByRole('button', { name: '閉じる' }).press('Enter'))
   assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
 
   await page.locator('#play').press('Enter')
@@ -314,10 +335,10 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.locator('#open-settings').press('Enter')
   assert.equal(await maxDraws.count(), 0)
   assert.ok(await page.locator('#draw-limit input').first().isDisabled())
-  assert.ok(await page.locator('#offline').isVisible())
+  await page.locator('#offline').waitFor({ state: 'visible' })
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
-  await page.keyboard.press('Escape')
+  await closeSettings(() => page.keyboard.press('Escape'))
   await page.locator('#hand button.drawn').click()
   await page.locator('#return-home').press('Enter')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'play')
@@ -336,7 +357,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   await page.locator('#open-settings').press('Enter')
   await page.getByLabel('5 回', { exact: true }).check()
-  await page.keyboard.press('Escape')
+  await closeSettings(() => page.keyboard.press('Escape'))
   await page.locator('#play').press('Enter')
   for (let count = 0; count < 4; count++) await page.locator('#hand button.drawn').click()
   assert.equal(await page.locator('#remaining').textContent(), '0')

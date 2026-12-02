@@ -8,16 +8,17 @@
 - 参照: https://packages.debian.org/trixie/fonts/fonts-arphic-bkai00mp
 - ライセンス原文: 同梱 `ARPHICPL.TXT`（使用したフォントの name table の license description からそのまま抽出したもの）。
 - 変更: 2026-12-02 にグリフを SVG パスへ変換、中心揃え、拡大縮小、同色の輪郭追加（v2 では太さ・文字間隔・字牌の拡大率を調整）、配色と共通牌枠の追加。各 SVG の desc にも明記。
-- 対象: man1–9.svg、ji1–5.svg、ji7.svg。
+- 対象: man1–9.svg、ji1–5.svg、ji7.svg の 15 種。
 - フォントファイルは同梱しない。SVG は外部フォント不要。上記の公開パッケージから元フォントを入手できる。
 - 単なる図版かフォントの派生物かの解釈に依存せず、保守的に上記 SVG は Arphic Public License の条件で提供する。公開リポジトリにもライセンス本文と変更表示を維持する。全牌を一律 CC0 としない。
 
 ## 筒子・索子・白
 
-- 対象: pin1–9.svg、sou1–9.svg、ji6.svg。
+- 対象: pin1–9.svg、sou1–9.svg、ji6.svg（白）の 19 種。
 - ChatGPT による幾何学形状・独自パスの設計。麻雀豆腐、FluffyStuff のファイルや既存牌画像のトレースは使用していない。
 - 一般的な日本式牌の配置と配色を参考にした。
-- CC0 1.0 は候補。公開時の正式なライセンス指定はプロジェクト管理者が決定する。
+- ライセンス: [CC0 1.0 Universal（CC0-1.0）](https://creativecommons.org/publicdomain/zero/1.0/legalcode)。プロジェクト管理者が保有する権利の範囲で、この 19 種に適用する。第三者の権利やアプリ本体は適用対象外。
+- ライセンス原文: 同梱の [CC0-1.0.txt](CC0-1.0.txt)。
 
 ## ファイル対応
 
