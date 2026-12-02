@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="90" viewBox="0 0 66 90">
+  <title>一索</title>
+  <desc>Mahjong5 original v2 geometric artwork; no source tile artwork traced.</desc>
+  <rect x="0.5" y="0.5" width="65" height="89" rx="4" fill="#FFFFFF" stroke="#A1A6A3" stroke-width="1"/>
+  <path d="M33 53 C16 49 8 34 10 25 Q10 18 18 21 Q17 11 26 15 Q32 5 39 15 Q49 10 49 21 Q57 17 57 27 C59 39 49 49 33 53Z" fill="#126344"/>
+  <g transform="translate(17 29) rotate(-35)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
+  <g transform="translate(25 22) rotate(-18)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
+  <g transform="translate(33 19) rotate(0)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
+  <g transform="translate(43 22) rotate(18)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
+  <g transform="translate(50 29) rotate(35)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
+  <path d="M25 47 Q31 40 42 46 Q51 55 40 64 Q27 70 19 59 Q16 55 17 48 Q10 43 15 37 Q21 32 26 38 Q31 44 25 47Z" stroke="#FFFFFF" stroke-width="1.1" fill="#126344"/>
+  <path d="M24 53 Q32 48 41 53 Q36 62 27 60Z" fill="#FFFFFF"/>
+  <path d="M13 39 L7 43 L14 45Z" fill="#C42130"/>
+  <circle cx="19" cy="40" r="2.3" fill="#FFFFFF"/>
+  <circle cx="19" cy="40" r="1.1" fill="#202020"/>
+  <path d="M27 64 L26 73 H21 M35 65 L36 73 H41" stroke="#C42130" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  <path d="M11 77 Q33 73 55 77" stroke="#126344" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+</svg>

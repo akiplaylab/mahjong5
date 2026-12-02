@@ -338,10 +338,11 @@ function settingTile(name: string, text: string) {
   return label
 }
 
-function installTileComparison(originalImages: Record<string, string>) {
+function installTileComparison(comparisonImages: Record<string, string>) {
   const designs = [
     { id: 'A', label: 'A：現行', directory: './tiles/', images: currentTileImages },
-    { id: 'B', label: 'B：オリジナル v1', directory: '../comparison/original-v1/', images: originalImages },
+    { id: 'B', label: 'B：オリジナル v1', directory: '../comparison/original-v1/', images: comparisonImages },
+    { id: 'C', label: 'C：オリジナル v2', directory: '../comparison/original-v2/', images: comparisonImages },
   ]
   const design = designs.find(option => option.id === read('tileDesign')) ?? designs[0]
   tileImageDirectory = design.directory
@@ -411,8 +412,8 @@ prepareOffline()
 }
 
 if (import.meta.env.MODE === 'pages-test') {
-  void import('./comparison-tiles').then(({ originalImages }) => {
-    installTileComparison(originalImages)
+  void import('./comparison-tiles').then(({ comparisonImages }) => {
+    installTileComparison(comparisonImages)
     initialize()
   })
 } else {

@@ -133,13 +133,15 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
       .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
-    const expected = base === production ? names : [...names, ...names]
+    const expected = base === production ? names : [...names, ...names, ...names]
     assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), expected.sort())
     if (base === production) {
-      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v1/)
+      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v[12]/)
       assert.ok(!output.has('NOTICE.md') && !output.has('ARPHICPL.TXT'))
+      assert.ok(![...output.keys()].some(path => path.startsWith('original-v2/')))
     } else {
       assert.ok(output.has('NOTICE.md') && output.has('ARPHICPL.TXT'))
+      assert.ok(output.has('original-v2/NOTICE.md') && output.has('original-v2/ARPHICPL.TXT'))
     }
 
     await page.goto(origin + base)
@@ -186,6 +188,7 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   const close = () => page.getByRole('button', { name: '閉じる' }).click()
   const current = page.getByLabel('A：現行')
   const original = page.getByLabel('B：オリジナル v1')
+  const originalV2 = page.getByLabel('C：オリジナル v2')
   const switchDesign = async (choice, group, expectedCount) => {
     await open()
     const facesBefore = await snapshot()
@@ -209,18 +212,21 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   await page.click('#play')
   await page.locator('#hand .drawn').click()
   await switchDesign(original, '#discards .tile', 1)
+  await switchDesign(originalV2, '#discards .tile', 1)
   for (let i = 1; i < 5; i++) await page.locator('#hand .drawn').click()
   await switchDesign(current, '#wait-tiles .tile', 2)
   await page.click('#again')
   await page.locator('#hand .drawn').click()
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   await switchDesign(original, '#hand .win-meld', 3)
+  await switchDesign(originalV2, '#hand .win-meld', 3)
   await page.reload()
   await open()
-  assert.ok(await original.isChecked())
+  assert.ok(await originalV2.isChecked())
   assert.ok(await page.getByLabel('筒子').isChecked())
   assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
   assert.equal(await page.locator('#home-wins').textContent(), '1')
+  await images()
   await context.setOffline(false)
   await page.goto(origin + production)
   assert.equal(await page.locator('#tile-design').count(), 0)

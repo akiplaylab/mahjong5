@@ -12,8 +12,14 @@ export function offline(): Plugin {
       async handler(_options, bundle) {
         const base = this.environment.config.base
         if (this.environment.config.mode === 'pages-test') {
-          for (const fileName of ['NOTICE.md', 'ARPHICPL.TXT']) {
-            const source = await readFile(new URL(`../comparison/${fileName}`, import.meta.url))
+          for (const [fileName, sourcePath] of [
+            ['NOTICE.md', 'NOTICE.md'],
+            ['ARPHICPL.TXT', 'ARPHICPL.TXT'],
+            ['original-v2/NOTICE.md', 'original-v2/NOTICE.md'],
+            ['original-v2/ARPHICPL.TXT', 'original-v2/ARPHICPL.TXT'],
+            ['assets/ji6-original-v2.svg', 'original-v2/ji6.svg'],
+          ]) {
+            const source = await readFile(new URL(`../comparison/${sourcePath}`, import.meta.url))
             this.emitFile({ type: 'asset', fileName, source })
           }
         }
