@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+import { classifyCelebration, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+
+test('classifies every supported han total and handles unsupported totals', () => {
+  const expected = [1, 2, 3, 4, 'mangan', 'haneman', 'haneman', 'baiman',
+    'baiman', 'baiman', 'sanbaiman', 'sanbaiman']
+  assert.deepEqual(expected.map((_, index) => classifyCelebration(index + 1)), expected)
+  assert.deepEqual(Object.values(limitNames), ['満貫', '跳満', '倍満', '三倍満'])
+  for (const han of [0, -1, 1.5, 13, Infinity, NaN]) assert.equal(classifyCelebration(han), 4)
+})
 
 const tiles = ranks => ranks.map((rank, id) => ({ id, rank }))
 
@@ -183,7 +191,7 @@ test('the automatic first draw alone qualifies for tenhou at every draw limit', 
   }
 })
 
-test('scores each red dragon yaku and caps only the celebration level', () => {
+test('scores each red dragon yaku and selects its celebration', () => {
   const chun = chunRank
   const cases = [
     [[2, 3, 4, chun, chun], ['混一色'], 4],
@@ -198,7 +206,7 @@ test('scores each red dragon yaku and caps only the celebration level', () => {
     const result = scoreWin(findWin(tiles(ranks)), false)
     assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku], ranks.join(','))
     assert.equal(result.han, han, ranks.join(','))
-    assert.equal(result.celebration, 4, ranks.join(','))
+    assert.equal(result.celebration, { 4: 4, 6: 'haneman', 7: 'haneman', 8: 'baiman', 9: 'baiman' }[han], ranks.join(','))
   }
 
   const first = startRound(tiles([1, 1, chun, chun, chun]))

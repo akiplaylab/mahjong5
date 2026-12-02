@@ -1,7 +1,7 @@
 import './style.css'
 import { muteAudio, play, playWin, stopAudio, unlockAudio } from './audio'
-import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, makeWall, menzenTsumo, startRound } from './game'
-import type { DrawLimit, Group, Round } from './game'
+import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, makeWall, menzenTsumo, startRound } from './game'
+import type { DrawLimit, Group, LimitCelebration, Round, WinResult } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -16,6 +16,8 @@ const playButton = document.querySelector<HTMLButtonElement>('#play')!
 const returnHome = document.querySelector<HTMLButtonElement>('#return-home')!
 const status = document.querySelector('#status')!
 const result = document.querySelector<HTMLElement>('#result')!
+const resultTitle = document.querySelector<HTMLElement>('#result-title')!
+const resultDetail = document.querySelector('#result-detail')!
 const waits = document.querySelector<HTMLElement>('#waits')!
 const waitTiles = document.querySelector<HTMLElement>('#wait-tiles')!
 const player = document.querySelector('#player')!
@@ -131,7 +133,14 @@ function renderHand(round: Round, newGroups: Group[]) {
   }))
 }
 
-function showWinBurst() {
+const limitBursts: Record<LimitCelebration, { count: number; spread: number }> = {
+  mangan: { count: 16, spread: 4 },
+  haneman: { count: 20, spread: 8 },
+  baiman: { count: 26, spread: 13 },
+  sanbaiman: { count: 32, spread: 19 },
+}
+
+function showWinBurst(celebration: WinResult['celebration']) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
   const firstTile = hand.firstElementChild as HTMLElement
@@ -144,13 +153,16 @@ function showWinBurst() {
   burst.setAttribute('aria-hidden', 'true')
 
   const hues = [44, 52, 326, 190, 268]
-  const count = 12
+  const { count, spread } = Object.hasOwn(limitBursts, celebration)
+    ? limitBursts[celebration as LimitCelebration]
+    : { count: 12, spread: 0 }
+  burst.style.setProperty('--burst-inset', `-${9 + spread}px`)
   for (let index = 0; index < count; index++) {
     const star = document.createElement('span')
     const angle = (index + .5) * Math.PI * 2 / count
     const variation = index % 3
-    const x = Math.cos(angle) * ((right - left) / 2 + 10 + variation * 4)
-    const y = Math.sin(angle) * (hand.clientHeight / 2 + 4 + variation * 2)
+    const x = Math.cos(angle) * ((right - left) / 2 + 10 + spread + variation * 4)
+    const y = Math.sin(angle) * (hand.clientHeight / 2 + 4 + spread + variation * 2)
     const endX = Math.max(8, Math.min(hand.clientWidth - 8, center + x)) - center
     star.textContent = index % 2 ? '✦' : '★'
     star.style.left = `${center}px`
@@ -187,12 +199,15 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderWins()
   status.textContent = round.phase === 'won' ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}` : ''
-  result.textContent = round.win
-    ? [
-        ...round.win.yaku.filter(yaku => yaku !== menzenTsumo),
-        round.win.han === null ? '役満' : `${round.win.han} 翻`,
-      ].join(' ・ ')
-    : ''
+  const win = round.win
+  const title = win?.han === null ? '役満'
+    : win && Object.hasOwn(limitNames, win.celebration)
+      ? limitNames[win.celebration as LimitCelebration] : ''
+  const yaku = win?.yaku.filter(name => name !== menzenTsumo) ?? []
+  const han = win?.han == null ? [] : [`${win.han} 翻`]
+  resultTitle.textContent = title
+  resultTitle.hidden = !title
+  resultDetail.textContent = (title ? [...han, ...yaku] : [...yaku, ...han]).join(' ・ ')
   result.hidden = !round.win
   waitTiles.replaceChildren(...waitRanks.map(rank => tileFace(rank)))
   waits.hidden = !tenpai
@@ -203,7 +218,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   renderHand(round, newGroups)
-  if (round.phase === 'won') showWinBurst()
+  if (win) showWinBurst(win.celebration)
 
   if (!soundOn) return
   if (round.drawn) play('draw', delay)
@@ -228,8 +243,8 @@ function clearRound() {
   hand.classList.remove('flash-both')
   discards.replaceChildren()
   waitTiles.replaceChildren()
-  remaining.textContent = status.textContent = result.textContent = ''
-  result.hidden = waits.hidden = legend.hidden = again.hidden = true
+  remaining.textContent = status.textContent = resultTitle.textContent = resultDetail.textContent = ''
+  result.hidden = resultTitle.hidden = waits.hidden = legend.hidden = again.hidden = true
   player.classList.remove('won', 'tenpai')
   player.removeAttribute('data-celebration')
 }

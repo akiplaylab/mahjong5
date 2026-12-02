@@ -1,6 +1,6 @@
 import type { WinResult } from './game'
 
-type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 'win2' | 'win3' | 'chinroutou' | 'tenhou'
+type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 'win2' | 'win3' | Exclude<WinResult['celebration'], number>
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -38,6 +38,22 @@ const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
   win3: [[261.63, 0, .28, .09, 'triangle'], [523.25, 0, .18, .09, 'sine'],
     [659.25, .055, .21, .08, 'sine'], [783.99, .11, .25, .09, 'triangle'],
     [1046.5, .17, .36, .10, 'triangle'], [1318.51, .23, .35, .06, 'sine']],
+  mangan: [[196, 0, .34, .09, 'triangle'], [392, 0, .28, .08, 'sine'],
+    [587.33, .07, .25, .07, 'sine'], [783.99, .14, .30, .08, 'triangle'],
+    [1174.66, .20, .34, .07, 'sine'], [1567.98, .20, .28, .04, 'sine']],
+  haneman: [[174.61, 0, .34, .10, 'triangle'], [349.23, 0, .25, .07, 'sine'],
+    [523.25, .04, .22, .08, 'sine'], [698.46, .10, .25, .08, 'triangle'],
+    [1046.5, .16, .29, .08, 'sine'], [1396.91, .21, .34, .08, 'triangle'],
+    [1760, .21, .30, .04, 'sine']],
+  baiman: [[130.81, 0, .40, .11, 'triangle'], [261.63, 0, .31, .07, 'sine'],
+    [523.25, 0, .22, .08, 'triangle'], [659.25, .055, .24, .08, 'sine'],
+    [783.99, .10, .27, .09, 'triangle'], [1046.5, .15, .33, .08, 'sine'],
+    [1318.51, .20, .36, .08, 'triangle'], [2093, .20, .32, .04, 'sine']],
+  sanbaiman: [[146.83, 0, .45, .12, 'triangle'], [220, 0, .39, .07, 'sine'],
+    [293.66, 0, .32, .08, 'triangle'], [587.33, 0, .23, .08, 'sine'],
+    [739.99, .05, .25, .08, 'triangle'], [880, .10, .28, .09, 'sine'],
+    [1174.66, .15, .34, .08, 'triangle'], [1479.98, .20, .37, .08, 'triangle'],
+    [1760, .20, .35, .05, 'sine'], [2349.32, .20, .32, .04, 'sine']],
   chinroutou: [[130.81, 0, .55, .16, 'triangle'], [196, .04, .48, .10, 'sine'],
     [261.63, .1, .44, .12, 'triangle'], [392, .18, .40, .09, 'sine'],
     [523.25, .18, .40, .08, 'triangle']],
@@ -49,7 +65,7 @@ const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
 const winCues = ['win', 'win1', 'win2', 'win3'] as const
 
 export function playWin(celebration: WinResult['celebration'], delay: number) {
-  play(typeof celebration === 'number' ? winCues[celebration - 1] : celebration, delay)
+  play(typeof celebration === 'number' ? (winCues[celebration - 1] ?? 'win3') : celebration, delay)
 }
 
 export function muteAudio() {

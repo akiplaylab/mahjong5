@@ -1,12 +1,28 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; meld: Group }
-const celebrationLevels = [1, 2, 3, 4] as const
+export const limitNames = {
+  mangan: '満貫',
+  haneman: '跳満',
+  baiman: '倍満',
+  sanbaiman: '三倍満',
+} as const
+
+export type LimitCelebration = keyof typeof limitNames
+
+export function classifyCelebration(han: number): 1 | 2 | 3 | 4 | LimitCelebration {
+  if (!Number.isInteger(han) || han < 1 || han > 12) return 4
+  if (han === 1 || han === 2 || han === 3 || han === 4) return han
+  if (han === 5) return 'mangan'
+  if (han <= 7) return 'haneman'
+  if (han <= 10) return 'baiman'
+  return 'sanbaiman'
+}
 export const menzenTsumo = '門前清自摸和'
 export type WinResult = Win & {
   yaku: string[]
   han: number | null
-  celebration: typeof celebrationLevels[number] | 'chinroutou' | 'tenhou'
+  celebration: ReturnType<typeof classifyCelebration> | 'chinroutou' | 'tenhou'
 }
 export type Round = {
   wall: Tile[]
@@ -125,7 +141,7 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
   const matched = normalYaku.filter(([, , applies]) => applies)
   const yaku = matched.map(([name]) => name)
   const han = matched.reduce<number>((total, [, value]) => total + value, 0)
-  const celebration = celebrationLevels[Math.min(han, celebrationLevels.length) - 1]
+  const celebration = classifyCelebration(han)
   return { ...win, yaku, han, celebration }
 }
 

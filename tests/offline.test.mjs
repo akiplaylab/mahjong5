@@ -339,7 +339,7 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.honorTiles')), 'chun')
 }))
 
-test('スマートフォン幅でオフラインの 9 翻和了を表示し、4 翻の演出と消音が機能する', () => fresh(async (context, page) => {
+test('スマートフォン幅でオフラインの 9 翻和了を表示し、倍満の演出と消音が機能する', () => fresh(async (context, page) => {
   const wall = [0, 1, 36, 37, 16, 38]
   await useWalls(context, [wall, wall])
   await page.setViewportSize({ width: 320, height: 568 })
@@ -352,10 +352,11 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、4 
   await page.click('#play')
   await page.locator('#hand button.drawn').click()
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
-  assert.equal(await page.locator('#result').textContent(), '中 ・ 対々和 ・ 混老頭 ・ 混一色 ・ 9 翻')
-  assert.equal(await page.locator('#player').getAttribute('data-celebration'), '4')
-  assert.equal(await page.locator('.win-burst span').count(), 12)
-  assert.equal(await page.evaluate(() => Math.round(window.tones.at(-1))), 1319)
+  assert.equal(await page.locator('#result-title').textContent(), '倍満')
+  assert.equal(await page.locator('#result-detail').textContent(), '9 翻 ・ 中 ・ 対々和 ・ 混老頭 ・ 混一色')
+  assert.equal(await page.locator('#player').getAttribute('data-celebration'), 'baiman')
+  assert.equal(await page.locator('.win-burst span').count(), 26)
+  assert.equal(await page.evaluate(() => Math.round(window.tones.at(-1))), 2093)
   const boxes = await page.evaluate(() => {
     const title = document.querySelector('#hand-title').getBoundingClientRect()
     const status = document.querySelector('.round-status').getBoundingClientRect()
@@ -374,11 +375,55 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、4 
   assert.ok(await page.locator('#result').isHidden())
   assert.equal(await page.locator('#player').getAttribute('data-celebration'), null)
   await page.locator('#hand button.drawn').click()
-  assert.match(await page.locator('#result').textContent(), /9 翻$/)
+  assert.match(await page.locator('#result-detail').textContent(), /^9 翻/)
   assert.equal(await page.evaluate(() => window.tones.length), tones)
   await page.click('#return-home')
   assert.equal(await page.locator('#home-wins').textContent(), '2')
   assert.deepEqual(errors, [])
+}))
+
+test('和了区分と役満名を画面幅ごとに確認し、動きを減らす設定で花火を省く', () => fresh(async (context, page) => {
+  const cases = [
+    { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: '4', title: '', width: 1280, height: 800 },
+    { tiles: [0, 4, 8, 36, 37], han: 6, yaku: '混全帯么九 ・ 混一色', stage: 'haneman', title: '跳満', width: 568, height: 320 },
+    { tiles: [16, 17, 36, 37, 38], han: 7, yaku: '中 ・ 対々和 ・ 混一色', stage: 'haneman', title: '跳満', width: 768, height: 1024 },
+    { tiles: [0, 1, 2, 36, 37], han: 8, yaku: '対々和 ・ 混老頭 ・ 混一色', stage: 'baiman', title: '倍満', width: 1280, height: 800 },
+    { tiles: [0, 1, 2, 32, 33], yaku: '清老頭', stage: 'chinroutou', title: '役満', width: 320, height: 568 },
+    { tiles: [8, 9, 10, 24, 25], yaku: '天和', stage: 'tenhou', title: '役満', width: 768, height: 1024, firstDraw: true },
+    { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
+  ]
+  await useWalls(context, cases.map(({ tiles, firstDraw }) =>
+    firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]]))
+  await page.goto(origin + production)
+  for (const { han, yaku, stage, title, width, height, firstDraw } of cases) {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: han === 7 ? 'reduce' : 'no-preference' })
+    await page.click('#play')
+    if (!firstDraw) await page.locator('#hand button.drawn').click()
+    assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+    assert.equal(await page.locator('#player').getAttribute('data-celebration'), stage)
+    assert.equal(await page.locator('#result-title').textContent(), title)
+    assert.equal(await page.locator('#result-detail').textContent(),
+      !han ? yaku : title ? `${han} 翻 ・ ${yaku}` : `${yaku} ・ ${han} 翻`)
+    assert.equal(await page.locator('.win-burst span').count(),
+      han === 7 ? 0 : han === 6 ? 20 : han === 8 ? 26 : 12)
+    const layout = await page.evaluate(() => {
+      const boxes = ['#result', '#hand', '#again'].map(selector =>
+        document.querySelector(selector).getBoundingClientRect())
+      return boxes.every(box => box.left >= 0 && box.right <= innerWidth) &&
+        boxes[0].bottom <= boxes[1].top && boxes[1].bottom <= boxes[2].top
+    })
+    assert.ok(layout)
+    if (process.env.WIN_SCREENSHOTS && [4, 6, 8, undefined].includes(han)) {
+      await page.locator('#player').screenshot({
+        path: join(process.env.WIN_SCREENSHOTS, `${stage}-${han ?? (firstDraw && width === 320 ? 'double' : 'yakuman')}.png`),
+      })
+    }
+    const tones = await page.evaluate(() => window.canceledTones)
+    await page.click('#return-home')
+    assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))
+    assert.equal(await page.locator('.win-burst').count(), 0)
+  }
 }))
 
 test('タブレット幅で設定とフォーカスを切り替え、途中終了・天和・最後のツモからホームへ戻れる', () => fresh(async (context, page) => {
