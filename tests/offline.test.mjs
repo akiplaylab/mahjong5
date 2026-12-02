@@ -133,10 +133,10 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
       .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
-    const expected = base === production ? names : [...names, ...names, ...names]
+    const expected = base === production ? names : [...names, ...names, ...names, ...names.filter(name => name.startsWith('pin'))]
     assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), expected.sort())
     if (base === production) {
-      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v[12]/)
+      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v[12]|pin-v3/)
       assert.ok(!output.has('NOTICE.md') && !output.has('ARPHICPL.TXT'))
       assert.ok(![...output.keys()].some(path => path.startsWith('original-v2/')))
     } else {
@@ -189,7 +189,8 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
   const current = page.getByLabel('A：現行')
   const original = page.getByLabel('B：オリジナル v1')
   const originalV2 = page.getByLabel('C：オリジナル v2')
-  const switchDesign = async (choice, group, expectedCount) => {
+  const withPinV3 = page.getByLabel('D：オリジナル v2 + 筒子 v3')
+  const switchDesign = async (choice, group, expectedCount, onlyPins = false) => {
     await open()
     const facesBefore = await snapshot()
     const statusBefore = await status()
@@ -200,30 +201,36 @@ test('PR プレビューで局面を保持してオフラインで牌デザイ�
     assert.deepEqual(await status(), statusBefore)
     const imagesAfter = await images()
     assert.equal(imagesAfter.length, imagesBefore.length)
-    assert.ok(imagesAfter.every((src, index) => src !== imagesBefore[index]))
+    for (const [index, src] of imagesAfter.entries()) {
+      const shouldChange = !onlyPins || /\/pin[1-9]-/.test(imagesBefore[index])
+      assert.equal(src !== imagesBefore[index], shouldChange, imagesBefore[index])
+    }
     await close()
   }
 
   await open()
   assert.ok(await current.isChecked())
-  await page.getByLabel('筒子').check()
+  await page.getByLabel('筒子', { exact: true }).check()
   await page.getByLabel('OFF', { exact: true }).check()
   await close()
   await page.click('#play')
   await page.locator('#hand .drawn').click()
   await switchDesign(original, '#discards .tile', 1)
   await switchDesign(originalV2, '#discards .tile', 1)
+  await switchDesign(withPinV3, '#discards .tile', 1, true)
   for (let i = 1; i < 5; i++) await page.locator('#hand .drawn').click()
+  await switchDesign(originalV2, '#wait-tiles .tile', 2, true)
   await switchDesign(current, '#wait-tiles .tile', 2)
   await page.click('#again')
   await page.locator('#hand .drawn').click()
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   await switchDesign(original, '#hand .win-meld', 3)
   await switchDesign(originalV2, '#hand .win-meld', 3)
+  await switchDesign(withPinV3, '#hand .win-meld', 3, true)
   await page.reload()
   await open()
-  assert.ok(await originalV2.isChecked())
-  assert.ok(await page.getByLabel('筒子').isChecked())
+  assert.ok(await withPinV3.isChecked())
+  assert.ok(await page.getByLabel('筒子', { exact: true }).isChecked())
   assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   await images()
@@ -265,7 +272,7 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   assert.deepEqual(await page.evaluate(() => window.tones.slice(-2).map(Math.round)), [440, 330])
   const tonesBefore = await page.evaluate(() => window.tones.length)
   await page.click('#open-settings')
-  await page.getByLabel('筒子').check()
+  await page.getByLabel('筒子', { exact: true }).check()
   assert.deepEqual(await waitTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('aria-label'))), ['一筒', '四筒'])
   assert.match(await waitTiles.last().locator('img').getAttribute('src'), /\/assets\/pin4-/)
   assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)

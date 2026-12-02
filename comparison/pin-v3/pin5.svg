@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="90" viewBox="0 0 66 90">
+  <title>五筒</title>
+  <desc>Mahjong5 original pinzu v3 geometric artwork; developed from original v2, no source tile artwork traced.</desc>
+  <rect x="0.5" y="0.5" width="65" height="89" rx="4" fill="#FFFFFF" stroke="#A1A6A3" stroke-width="1"/>
+  <g transform="translate(20.5 26) scale(1.1)"><circle r="10" fill="#182D42"/><circle r="7.4" fill="#FFFFFF"/><circle r="6.1" fill="#182D42"/><circle r="2" fill="#FFFFFF"/></g>
+  <g transform="translate(45.5 26) scale(1.1)"><circle r="10" fill="#182D42"/><circle r="7.4" fill="#FFFFFF"/><circle r="6.1" fill="#182D42"/><circle r="2" fill="#FFFFFF"/></g>
+  <g transform="translate(33 45) scale(1.1)"><circle r="10" fill="#182D42"/><circle r="7.4" fill="#FFFFFF"/><circle r="6.1" fill="#C42130"/><circle r="2" fill="#FFFFFF"/></g>
+  <g transform="translate(20.5 64) scale(1.1)"><circle r="10" fill="#182D42"/><circle r="7.4" fill="#FFFFFF"/><circle r="6.1" fill="#182D42"/><circle r="2" fill="#FFFFFF"/></g>
+  <g transform="translate(45.5 64) scale(1.1)"><circle r="10" fill="#182D42"/><circle r="7.4" fill="#FFFFFF"/><circle r="6.1" fill="#182D42"/><circle r="2" fill="#FFFFFF"/></g>
+</svg>
