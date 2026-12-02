@@ -1,6 +1,6 @@
-import type { WinResult } from './game'
+import type { selectWinProfile } from './celebration'
 
-type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 'win2' | 'win3' | Exclude<WinResult['celebration'], number>
+type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd' | 'win' | 'win1' | 'win2' | 'win3' | ReturnType<typeof selectWinProfile>['cue'] | 'yakumanGold'
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -54,6 +54,8 @@ const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
     [739.99, .05, .25, .08, 'triangle'], [880, .10, .28, .09, 'sine'],
     [1174.66, .15, .34, .08, 'triangle'], [1479.98, .20, .37, .08, 'triangle'],
     [1760, .20, .35, .05, 'sine'], [2349.32, .20, .32, .04, 'sine']],
+  yakumanGold: [[130.81, .02, .54, .09, 'triangle'], [261.63, .10, .46, .07, 'triangle'],
+    [523.25, .17, .42, .05, 'sine']],
   chinroutou: [[130.81, 0, .55, .16, 'triangle'], [196, .04, .48, .10, 'sine'],
     [261.63, .1, .44, .12, 'triangle'], [392, .18, .40, .09, 'sine'],
     [523.25, .18, .40, .08, 'triangle']],
@@ -62,10 +64,9 @@ const notes: Record<Cue, [number, number, number, number, OscillatorType][]> = {
     [1975.53, .21, .36, .07, 'sine'], [1046.5, .21, .37, .08, 'triangle']],
 }
 
-const winCues = ['win', 'win1', 'win2', 'win3'] as const
-
-export function playWin(celebration: WinResult['celebration'], delay: number) {
-  play(typeof celebration === 'number' ? (winCues[celebration - 1] ?? 'win3') : celebration, delay)
+export function playWin(profile: ReturnType<typeof selectWinProfile>, delay: number) {
+  play(profile.cue, delay)
+  if (profile.accentCue) play(profile.accentCue, delay)
 }
 
 export function muteAudio() {

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
 
@@ -8,6 +9,31 @@ test('classifies every supported han total and handles unsupported totals', () =
   assert.deepEqual(expected.map((_, index) => classifyCelebration(index + 1)), expected)
   assert.deepEqual(Object.values(limitNames), ['満貫', '跳満', '倍満', '三倍満'])
   for (const han of [0, -1, 1.5, 13, Infinity, NaN]) assert.equal(classifyCelebration(han), 4)
+})
+
+test('selects distinct shared celebration profiles and combines both yakuman effects', () => {
+  const get = (celebration, ...yaku) => selectWinProfile({ celebration, yaku })
+  const stages = [1, 2, 3, 4, 'mangan', 'haneman', 'baiman', 'sanbaiman']
+  const profiles = stages.map(stage => get(stage))
+  assert.deepEqual(profiles.map(profile => profile.stage), stages)
+  assert.deepEqual(profiles.map(profile => profile.cue),
+    ['win', 'win1', 'win2', 'win3', 'mangan', 'haneman', 'baiman', 'sanbaiman'])
+  assert.deepEqual(profiles.map(profile => profile.count), [12, 12, 12, 12, 16, 20, 26, 32])
+  assert.deepEqual(get(13), get(4))
+
+  const tenhou = get('tenhou', '天和')
+  const chinroutou = get('chinroutou', '清老頭')
+  const double = get('tenhou', '天和', '清老頭')
+  assert.notEqual(tenhou.symbols[0], chinroutou.symbols[0])
+  assert.ok(tenhou.rise < 0 && chinroutou.rise > 0)
+  assert.equal(double.stage, 'double-yakuman')
+  assert.equal(double.cue, tenhou.cue)
+  assert.equal(double.accentCue, 'yakumanGold')
+  assert.equal(double.rise, tenhou.rise)
+  assert.equal(double.rays, chinroutou.rays)
+  assert.deepEqual(double.palette.slice(2), tenhou.palette)
+  assert.equal(double.count, 44)
+  assert.deepEqual(get('tenhou', '天和'), tenhou)
 })
 
 const tiles = ranks => ranks.map((rank, id) => ({ id, rank }))

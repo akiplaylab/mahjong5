@@ -131,7 +131,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   await page.locator('#hand .drawn').click()
   assert.equal(await page.locator('#discards .tile').count(), 1)
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
-  assert.equal(await page.locator('.win-burst span').count(), 12)
+  assert.equal(await page.locator('#win-particles span').count(), 12)
   assert.ok(await page.evaluate(() => window.tones.length) > tonesBefore)
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.reload()
@@ -224,7 +224,7 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
     assert.equal(await page.locator('#hand .tile').count(), 4)
     assert.equal(await page.locator('#discards .tile').count(), 5)
     assert.equal(await page.locator('#wins').textContent(), '0')
-    assert.equal(await page.locator('.win-burst').count(), 0)
+    assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
     assert.ok(await page.locator('#again').isEnabled())
   }
 
@@ -355,8 +355,13 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   assert.equal(await page.locator('#result-title').textContent(), '倍満')
   assert.equal(await page.locator('#result-detail').textContent(), '9 翻 ・ 中 ・ 対々和 ・ 混老頭 ・ 混一色')
   assert.equal(await page.locator('#player').getAttribute('data-celebration'), 'baiman')
-  assert.equal(await page.locator('.win-burst span').count(), 26)
+  assert.equal(await page.locator('#win-particles span').count(), 26)
   assert.equal(await page.evaluate(() => Math.round(window.tones.at(-1))), 2093)
+  assert.equal(await page.locator('#win-cut-in-detail').textContent(), '9 翻')
+  assert.ok(await page.locator('#win-cut-in').isVisible())
+  assert.equal(await page.locator('#win-cut-in').getAttribute('aria-hidden'), 'true')
+  await page.locator('#again').focus()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'again')
   const boxes = await page.evaluate(() => {
     const title = document.querySelector('#hand-title').getBoundingClientRect()
     const status = document.querySelector('.round-status').getBoundingClientRect()
@@ -371,13 +376,18 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   await page.getByLabel('OFF', { exact: true }).check()
   await page.keyboard.press('Escape')
   const tones = await page.evaluate(() => window.tones.length)
+  assert.ok(await page.locator('#win-cut-in').isVisible())
   await page.click('#again')
   assert.ok(await page.locator('#result').isHidden())
+  assert.ok(await page.locator('#win-cut-in').isHidden())
+  assert.equal(await page.locator('#win-particles span').count(), 0)
   assert.equal(await page.locator('#player').getAttribute('data-celebration'), null)
   await page.locator('#hand button.drawn').click()
   assert.match(await page.locator('#result-detail').textContent(), /^9 翻/)
   assert.equal(await page.evaluate(() => window.tones.length), tones)
+  assert.ok(await page.locator('#win-cut-in').isVisible())
   await page.click('#return-home')
+  assert.ok(await page.locator('#win-cut-in').isHidden())
   assert.equal(await page.locator('#home-wins').textContent(), '2')
   assert.deepEqual(errors, [])
 }))
@@ -405,8 +415,22 @@ test('和了区分と役満名を画面幅ごとに確認し、動きを減ら�
     assert.equal(await page.locator('#result-title').textContent(), title)
     assert.equal(await page.locator('#result-detail').textContent(),
       !han ? yaku : title ? `${han} 翻 ・ ${yaku}` : `${yaku} ・ ${han} 翻`)
-    assert.equal(await page.locator('.win-burst span').count(),
-      han === 7 ? 0 : han === 6 ? 20 : han === 8 ? 26 : 12)
+    const cutIn = page.locator('#win-cut-in')
+    const double = firstDraw && stage === 'tenhou' && yaku.includes('清老頭')
+    assert.ok(await cutIn.isVisible())
+    assert.equal(await cutIn.getAttribute('data-stage'), double ? 'double-yakuman' : stage)
+    assert.equal(await page.locator('#win-cut-in-title').textContent(), title || 'ツモ！')
+    assert.equal(await page.locator('#win-cut-in-detail').textContent(), han ? `${han} 翻` : yaku)
+    assert.equal(await cutIn.evaluate(element => getComputedStyle(element).pointerEvents), 'none')
+    assert.equal(await page.locator('#win-particles span').count(),
+      han === 7 ? 0 : ({ haneman: 20, baiman: 26, chinroutou: 36, tenhou: double ? 44 : 40 }[stage] ?? 12))
+    if (han === 7) {
+      assert.equal(await cutIn.evaluate(element => element.getAnimations({ subtree: true }).length), 0)
+      await cutIn.waitFor({ state: 'hidden' })
+      assert.ok(await page.locator('#result').isVisible())
+      assert.equal(await page.locator('#hand .tile').count(), 5)
+    }
+    if (double) assert.ok(await page.evaluate(() => window.tones.some(tone => Math.round(tone) === 131)))
     const layout = await page.evaluate(() => {
       const boxes = ['#result', '#hand', '#again'].map(selector =>
         document.querySelector(selector).getBoundingClientRect())
@@ -415,14 +439,20 @@ test('和了区分と役満名を画面幅ごとに確認し、動きを減ら�
     })
     assert.ok(layout)
     if (process.env.WIN_SCREENSHOTS && [4, 6, 8, undefined].includes(han)) {
-      await page.locator('#player').screenshot({
+      await cutIn.evaluate(element => {
+        for (const animation of element.getAnimations({ subtree: true })) {
+          animation.pause()
+          animation.currentTime = 510
+        }
+      })
+      await page.screenshot({
         path: join(process.env.WIN_SCREENSHOTS, `${stage}-${han ?? (firstDraw && width === 320 ? 'double' : 'yakuman')}.png`),
       })
     }
     const tones = await page.evaluate(() => window.canceledTones)
     await page.click('#return-home')
-    assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))
-    assert.equal(await page.locator('.win-burst').count(), 0)
+    if (han !== 7) assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))
+    assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
   }
 }))
 
@@ -477,7 +507,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.ok(await page.evaluate(() => window.tones.some(tone => Math.round(tone) === 1568)))
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.locator('#return-home').press('Enter')
-  assert.equal(await page.locator('.win-burst').count(), 0)
+  assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   await page.locator('#open-settings').press('Enter')
   await page.getByLabel('5 回', { exact: true }).check()
