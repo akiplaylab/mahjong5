@@ -31,10 +31,11 @@ const tileSuits = [
   { id: 'pin', label: '筒子', suffix: '筒' },
   { id: 'sou', label: '索子', suffix: '索' },
 ] as const
-const tileImages = import.meta.glob<string>('./tiles/*.svg', {
+const currentTileImages = import.meta.glob<string>('./tiles/*.svg', {
   eager: true, query: '?url', import: 'default',
 })
-const chunImage = tileImages['./tiles/ji7.svg']
+let tileImages = currentTileImages
+let tileImageDirectory = './tiles/'
 const storagePrefix = import.meta.env.MODE === 'pages-test'
   ? `mahjong5.test.pr-${import.meta.env.VITE_TEST_PR || 'local'}.`
   : 'mahjong5.'
@@ -81,10 +82,14 @@ function renderSetting<T>(
   }))
 }
 
+function tileImage(name: string) {
+  return tileImages[`${tileImageDirectory}${name}.svg`]
+}
+
 function updateTileFace(face: HTMLElement, image: HTMLImageElement, rank: number) {
   const name = rank === chunRank ? '中' : numerals[rank - 1] + tileSuit.suffix
   face.setAttribute('aria-label', face instanceof HTMLButtonElement ? name + 'を捨てる' : name)
-  image.src = rank === chunRank ? chunImage : tileImages[`./tiles/${tileSuit.id}${rank}.svg`]
+  image.src = tileImage(rank === chunRank ? 'ji7' : `${tileSuit.id}${rank}`)
 }
 
 function tileFace(rank: number, id?: number, interactive = false) {
@@ -323,31 +328,67 @@ renderSetting('draw-limit', drawLimits, drawLimit, limit => limit === 'all' ? '�
   drawLimit = selected
   save('drawLimit', String(drawLimit))
 })
-renderSetting('tile-suit', tileSuits, tileSuit, suit => {
+function settingTile(name: string, text: string) {
   const label = document.createDocumentFragment()
   const image = document.createElement('img')
-  image.src = tileImages[`./tiles/${suit.id}1.svg`]
+  if (import.meta.env.MODE === 'pages-test') image.dataset.tileName = name
+  image.src = tileImage(name)
   image.alt = ''
-  label.append(image, suit.label)
+  label.append(image, text)
   return label
-}, selected => {
-  tileSuit = selected
-  save('tileSuit', tileSuit.id)
-  for (const face of document.querySelectorAll<HTMLElement>('.tile[data-rank]')) {
-    if (homeTiles.contains(face)) continue
-    updateTileFace(face, face.querySelector('img')!, Number(face.dataset.rank))
+}
+
+function installTileComparison(originalImages: Record<string, string>) {
+  const designs = [
+    { id: 'A', label: 'A：現行', directory: './tiles/', images: currentTileImages },
+    { id: 'B', label: 'B：オリジナル v1', directory: '../comparison/original-v1/', images: originalImages },
+  ]
+  const design = designs.find(option => option.id === read('tileDesign')) ?? designs[0]
+  tileImageDirectory = design.directory
+  tileImages = design.images
+
+  const field = document.createElement('fieldset')
+  field.className = 'settings-field'
+  const legend = document.createElement('legend')
+  legend.textContent = '牌デザイン'
+  const options = document.createElement('div')
+  options.id = 'tile-design'
+  options.className = 'settings-options'
+  field.append(legend, options)
+  settings.querySelector('#tile-suit')!.closest('fieldset')!.after(field)
+  renderSetting('tile-design', designs, design, option => option.label, selected => {
+    tileImageDirectory = selected.directory
+    tileImages = selected.images
+    save('tileDesign', selected.id)
+    for (const face of document.querySelectorAll<HTMLElement>('.tile[data-rank]')) {
+      updateTileFace(face, face.querySelector('img')!, Number(face.dataset.rank))
+    }
+    for (const image of settings.querySelectorAll<HTMLImageElement>('img[data-tile-name]')) {
+      image.src = tileImage(image.dataset.tileName!)
+    }
+  })
+}
+
+function updateRoundSettings() {
+  for (const field of [drawLimitField, honorTilesField]) {
+    field.hidden = field.disabled = Boolean(round)
   }
-  renderHomeTiles()
+}
+
+function initialize() {
+  renderSetting('tile-suit', tileSuits, tileSuit, suit => settingTile(`${suit.id}1`, suit.label), selected => {
+    tileSuit = selected
+    save('tileSuit', tileSuit.id)
+    for (const face of document.querySelectorAll<HTMLElement>('.tile[data-rank]')) {
+      if (homeTiles.contains(face)) continue
+      updateTileFace(face, face.querySelector('img')!, Number(face.dataset.rank))
+    }
+    renderHomeTiles()
 })
 
 renderSetting('honor-tiles', ['none', 'chun'] as const, honorTiles, option => {
   if (option === 'none') return 'なし'
-  const label = document.createDocumentFragment()
-  const image = document.createElement('img')
-  image.src = chunImage
-  image.alt = ''
-  label.append(image, '中あり')
-  return label
+  return settingTile('ji7', '中あり')
 }, selected => {
   if (round) return
   honorTiles = selected
@@ -362,14 +403,18 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   else muteAudio()
 })
 
-function updateRoundSettings() {
-  for (const field of [drawLimitField, honorTilesField]) {
-    field.hidden = field.disabled = Boolean(round)
-  }
-}
-
 openSettings.addEventListener('click', () => settings.showModal())
 settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
 renderHomeTiles()
 renderWins()
 prepareOffline()
+}
+
+if (import.meta.env.MODE === 'pages-test') {
+  void import('./comparison-tiles').then(({ originalImages }) => {
+    installTileComparison(originalImages)
+    initialize()
+  })
+} else {
+  initialize()
+}

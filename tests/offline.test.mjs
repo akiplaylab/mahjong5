@@ -128,12 +128,19 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
 }))
 
 for (const [label, base] of [['本番', production], ['PR プレビュー', preview]]) {
-  test(`${label}で全 34 種類の牌画像を事前取得し、オフラインでデコードできる`, () => fresh(async (context, page) => {
+  test(`${label}で全セットの牌画像を事前取得し、オフラインでデコードできる`, () => fresh(async (context, page) => {
     const output = base === production ? original : previewFiles
     const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
       .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
-    assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), names.sort())
+    const expected = base === production ? names : [...names, ...names]
+    assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), expected.sort())
+    if (base === production) {
+      assert.doesNotMatch([...output.values()].join('\n'), /tile-design|tileDesign|牌デザイン|original-v1/)
+      assert.ok(!output.has('NOTICE.md') && !output.has('ARPHICPL.TXT'))
+    } else {
+      assert.ok(output.has('NOTICE.md') && output.has('ARPHICPL.TXT'))
+    }
 
     await page.goto(origin + base)
     await waitStatus(page)
@@ -154,6 +161,71 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     }, tiles.map(path => base + path))
   }))
 }
+
+test('PR プレビューで局面を保持してオフラインで牌デザインを切り替え、再起動時に復元する', () => fresh(async (context, page) => {
+  await useWalls(context, [[4, 8, 20, 21, 24, 25, 28, 29, 32], [0, 4, 8, 12, 16, 13]])
+  await page.goto(origin + preview)
+  await waitStatus(page)
+  await page.evaluate(() => {
+    localStorage.setItem('mahjong5.test.pr-12.tileDesign', 'unknown')
+    localStorage.setItem('mahjong5.tileDesign', 'production')
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await waitStatus(page)
+
+  const snapshot = () => page.locator('#home-tiles .tile, #hand .tile, #discards .tile, #wait-tiles .tile').evaluateAll(faces =>
+    faces.map(face => [face.className, face.getAttribute('aria-label'), face.dataset.id, face.dataset.rank]))
+  const images = () => page.locator('main .tile img, #tile-suit img, #honor-tiles img').evaluateAll(tiles =>
+    Promise.all(tiles.map(async tile => {
+      await tile.decode()
+      return tile.src
+    })))
+  const status = () => page.locator('#remaining, #wins, #status, #result').allTextContents()
+  const open = () => page.click('#open-settings')
+  const close = () => page.getByRole('button', { name: '閉じる' }).click()
+  const current = page.getByLabel('A：現行')
+  const original = page.getByLabel('B：オリジナル v1')
+  const switchDesign = async (choice, group, expectedCount) => {
+    await open()
+    const facesBefore = await snapshot()
+    const statusBefore = await status()
+    const imagesBefore = await images()
+    assert.equal(await page.locator(group).count(), expectedCount)
+    await choice.check()
+    assert.deepEqual(await snapshot(), facesBefore)
+    assert.deepEqual(await status(), statusBefore)
+    const imagesAfter = await images()
+    assert.equal(imagesAfter.length, imagesBefore.length)
+    assert.ok(imagesAfter.every((src, index) => src !== imagesBefore[index]))
+    await close()
+  }
+
+  await open()
+  assert.ok(await current.isChecked())
+  await page.getByLabel('筒子').check()
+  await page.getByLabel('OFF', { exact: true }).check()
+  await close()
+  await page.click('#play')
+  await page.locator('#hand .drawn').click()
+  await switchDesign(original, '#discards .tile', 1)
+  for (let i = 1; i < 5; i++) await page.locator('#hand .drawn').click()
+  await switchDesign(current, '#wait-tiles .tile', 2)
+  await page.click('#again')
+  await page.locator('#hand .drawn').click()
+  assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+  await switchDesign(original, '#hand .win-meld', 3)
+  await page.reload()
+  await open()
+  assert.ok(await original.isChecked())
+  assert.ok(await page.getByLabel('筒子').isChecked())
+  assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
+  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  await context.setOffline(false)
+  await page.goto(origin + production)
+  assert.equal(await page.locator('#tile-design').count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.tileDesign')), 'production')
+}))
 
 test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、消音と再プレイが機能する', () => fresh(async (context, page) => {
   const tenpai = [4, 8, 20, 21, 24, 25, 28, 29, 32]
@@ -314,6 +386,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.locator('#open-settings').press('Enter')
   assert.equal(await maxDraws.count(), 0)
   assert.ok(await page.locator('#draw-limit input').first().isDisabled())
+  await page.locator('#offline').waitFor({ state: 'visible' })
   assert.ok(await page.locator('#offline').isVisible())
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
