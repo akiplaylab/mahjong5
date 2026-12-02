@@ -33,3 +33,15 @@
 - 一索 I：扇状の尾羽と目玉模様。
 - 萬子・字牌 K：既存の Arphic グリフを太くし、萬子の上下間隔と字牌の大きさを調整。白は変更なし。
 - 個別補正: man9.svg: lower glyph shifted +1.75 to maintain at least 1.2 units vertical clearance / ji5.svg: scale reduced to 0.061400 to fit
+
+## 共有画像とアプリアイコン
+
+出典は [Issue #23 に添付された承認済みの生成画像 3 点](https://github.com/akiplaylab/mahjong5/issues/23#issuecomment-7354534558)（`mahjong5-share-assets.zip`）です。
+
+| 添付の原画像 | 派生素材と加工 |
+| --- | --- |
+| `ogp-source.png` | `ogp.png`。構図全体を 1200 × 630 px に収めています。 |
+| `icon-source.png` | 編集原本 `assets/icon.svg`。承認画像から五筒を切り出し、同画像から採色した不透明な背景と別レイヤーにしています。原本から `apple-touch-icon.png`、`icon-192.png`、`icon-512.png` を書き出し、maskable 版の `icon-maskable-512.png` は五筒を中央に縮小して書き出しています。 |
+| `favicon-source.png` | 五筒の輪郭・配色・配置を `favicon.svg` の図形に起こし、`favicon.ico` にその 16・32 px 版を収録しています。 |
+
+上記の画像は、ゲーム内の牌 SVG 34 点とは別素材です。牌 SVG に関する CC0-1.0 と Arphic Public License の適用範囲は、上記の各牌の項に記載のとおりです。

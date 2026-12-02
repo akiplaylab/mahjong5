@@ -106,8 +106,8 @@ function tileFace(rank: number, id?: number, interactive = false) {
 }
 
 function renderHomeTiles() {
-  const pairRank = honorTiles === 'chun' ? chunRank : 5
-  homeTiles.replaceChildren(...[2, 3, 4, pairRank, pairRank].map(rank => tileFace(rank)))
+  const pairRank = honorTiles === 'chun' ? chunRank : 9
+  homeTiles.replaceChildren(...[3, 4, 5, pairRank, pairRank].map(rank => tileFace(rank)))
 }
 
 function renderHand(round: Round, newGroups: Group[]) {

@@ -1,25 +1,39 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 
 const production = '/mahjong5/'
 const preview = '/mahjong5/test/pr-12/'
-const contentTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }
+const contentTypes = {
+  html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml',
+  png: 'image/png', ico: 'image/x-icon', webmanifest: 'application/manifest+json',
+}
 const ready = 'オフラインでも遊べます'
 let browser, server, origin, original, updated, previewFiles, productionFiles, failedAsset
 
-async function files(mode, plugins = []) {
-  const { output } = await build({ mode, plugins, logLevel: 'error', build: { write: false } })
+async function files(mode, publicDir) {
+  const { output } = await build({ mode, publicDir, logLevel: 'error', build: { write: false } })
   return new Map(output.map(file => [file.fileName, file.type === 'asset' ? file.source : file.code]))
 }
 
 before(async () => {
   process.env.VITE_TEST_PR = '12'
   original = await files('production')
-  updated = await files('production', [{ name: 'test-revision', transformIndexHtml: html => html.replace('</head>', '<meta name="revision" content="updated"></head>') }])
+  const updatedPublic = await mkdtemp(join(tmpdir(), 'mahjong5-public-'))
+  try {
+    await cp(new URL('../public/', import.meta.url), updatedPublic, { recursive: true })
+    const manifestPath = join(updatedPublic, 'manifest.webmanifest')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, name: 'Mahjong5 Updated' }))
+    updated = await files('production', updatedPublic)
+  } finally {
+    await rm(updatedPublic, { recursive: true, force: true })
+  }
   previewFiles = await files('pages-test')
   server = createServer((request, response) => {
     const { pathname } = new URL(request.url, origin)
@@ -129,9 +143,9 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
 }))
 
 for (const [label, base] of [['本番', production], ['PR プレビュー', preview]]) {
-  test(`${label}で全 34 種類の牌画像と権利文書をオフラインで利用できる`, () => fresh(async (context, page) => {
+  test(`${label}で全 34 種類の牌画像、権利文書、アイコンをオフラインで利用できる`, () => fresh(async (context, page) => {
     const output = base === production ? original : previewFiles
-    const tiles = [...output.keys()].filter(path => path.endsWith('.svg'))
+    const tiles = [...output.keys()].filter(path => path.startsWith('assets/') && path.endsWith('.svg'))
     const names = [['man', 9], ['pin', 9], ['sou', 9], ['ji', 7]]
       .flatMap(([prefix, count]) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`))
     assert.deepEqual(tiles.map(path => path.split('/').at(-1).split('-')[0]).sort(), names.sort())
@@ -153,6 +167,29 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
         await image.decode()
       }))
     }, tiles.map(path => base + path))
+
+    const links = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+      .evaluateAll(elements => elements.map(link => link.getAttribute('href')))
+    assert.deepEqual(links, ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'manifest.webmanifest'].map(path => base + path))
+    const manifestUrl = origin + base + 'manifest.webmanifest'
+    const manifest = await page.evaluate(async url => (await fetch(url)).json(), manifestUrl)
+    assert.equal(new URL(manifest.start_url, manifestUrl).href, origin + base)
+    assert.equal(new URL(manifest.scope, manifestUrl).href, origin + base)
+    assert.equal(manifest.display, 'standalone')
+    assert.deepEqual(manifest.icons.map(({ src, sizes, purpose }) => [src, sizes, purpose ?? 'any']), [
+      ['icon-192.png', '192x192', 'any'],
+      ['icon-512.png', '512x512', 'any'],
+      ['icon-maskable-512.png', '512x512', 'maskable'],
+    ])
+    const images = await page.evaluate(async paths => Promise.all(paths.map(async path => {
+      if (!(await caches.match(path))?.ok) throw new Error(`Image missing from Cache Storage: ${path}`)
+      const image = new Image()
+      image.src = path
+      await image.decode()
+      return [image.naturalWidth, image.naturalHeight]
+    })), [...links.slice(0, 3), base + 'ogp.png', ...manifest.icons.map(icon => base + icon.src)])
+    assert.ok([16, 32].includes(images[0][0]))
+    assert.deepEqual(images.slice(2), [[180, 180], [1200, 630], [192, 192], [512, 512], [512, 512]])
 
     for (const file of ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt']) {
       const source = await readFile(new URL(`../${file}`, import.meta.url))
@@ -236,9 +273,9 @@ test('字牌とツモ上限を復元し、旧設定の 32 回を最後までと�
       localStorage.setItem('mahjong5.honorTiles', honorTiles)
     }, [saved, honorTiles])
     await page.reload()
-    const pair = honorTiles === 'none' ? '五萬' : '中'
+    const pair = honorTiles === 'none' ? '九萬' : '中'
     assert.deepEqual(await page.locator('#home-tiles .tile').evaluateAll(tiles =>
-      tiles.map(tile => tile.getAttribute('aria-label'))), ['二萬', '三萬', '四萬', pair, pair])
+      tiles.map(tile => tile.getAttribute('aria-label'))), ['三萬', '四萬', '五萬', pair, pair])
     await page.click('#open-settings')
     const limitLabel = saved === '32' || saved === 'all' ? '最後まで' : `${saved === 'invalid' ? 5 : saved} 回`
     assert.ok(await page.getByLabel(limitLabel, { exact: true }).isChecked())
@@ -265,9 +302,9 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   assert.equal(await pair.getAttribute('aria-label'), '中')
   await page.click('#open-settings')
   await page.getByLabel('なし', { exact: true }).check()
-  assert.equal(await pair.getAttribute('aria-label'), '五萬')
+  assert.equal(await pair.getAttribute('aria-label'), '九萬')
   await page.reload()
-  assert.equal(await pair.getAttribute('aria-label'), '五萬')
+  assert.equal(await pair.getAttribute('aria-label'), '九萬')
   await page.click('#open-settings')
   await page.getByLabel('中あり', { exact: true }).check()
   assert.match(await pair.locator('img').getAttribute('src'), /\/assets\/ji7-/)
@@ -418,11 +455,12 @@ test('更新中の切断で旧版を維持し、再取得した更新はプレ�
   }
   assert.equal(await update(), 'redundant')
   assert.deepEqual(await page.evaluate(() => caches.keys()), cachesBefore)
-  assert.equal(await page.locator('meta[name="revision"]').count(), 0)
+  const manifestName = tab => tab.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name)
+  assert.equal(await manifestName(page), 'Mahjong5')
   await context.setOffline(true)
   const reopened = await context.newPage()
   await reopened.goto(origin + production)
-  assert.equal(await reopened.locator('meta[name="revision"]').count(), 0)
+  assert.equal(await manifestName(reopened), 'Mahjong5')
   assert.equal(await reopened.locator('#home-tiles .tile').count(), 5)
   assert.equal(await reopened.locator('#hand .tile').count(), 0)
   await reopened.close()
@@ -433,7 +471,8 @@ test('更新中の切断で旧版を維持し、再取得した更新はプレ�
   await page.close()
   page = await context.newPage()
   await page.goto(origin + production)
-  await page.waitForFunction(() => document.querySelector('meta[name="revision"]')?.content === 'updated')
+  await page.waitForFunction(async () => (await (await fetch('./manifest.webmanifest')).json()).name === 'Mahjong5 Updated')
+  assert.notDeepEqual(await page.evaluate(() => caches.keys()), cachesBefore)
 }))
 
 test('本番と PR プレビューでキャッシュと既存の保存キーを分離する', () => fresh(async (context, page) => {
@@ -453,7 +492,7 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   await waitStatus(previewPage)
   await context.setOffline(true)
   for (const [tab, base, wins, suit, pair] of [
-    [page, production, '41', 'pin', '五筒'], [previewPage, preview, '17', 'sou', '中'],
+    [page, production, '41', 'pin', '九筒'], [previewPage, preview, '17', 'sou', '中'],
   ]) {
     await tab.reload()
     assert.equal(await tab.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + base + 'service-worker.js')
