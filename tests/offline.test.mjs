@@ -339,6 +339,48 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.honorTiles')), 'chun')
 }))
 
+test('スマートフォン幅でオフラインの 9 翻和了を表示し、4 翻の演出と消音が機能する', () => fresh(async (context, page) => {
+  const wall = [0, 1, 36, 37, 16, 38]
+  await useWalls(context, [wall, wall])
+  await page.setViewportSize({ width: 320, height: 568 })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await context.setOffline(true)
+
+  await page.click('#play')
+  await page.locator('#hand button.drawn').click()
+  assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+  assert.equal(await page.locator('#result').textContent(), '中 ・ 対々和 ・ 混老頭 ・ 混一色 ・ 9 翻')
+  assert.equal(await page.locator('#player').getAttribute('data-celebration'), '4')
+  assert.equal(await page.locator('.win-burst span').count(), 12)
+  assert.equal(await page.evaluate(() => Math.round(window.tones.at(-1))), 1319)
+  const boxes = await page.evaluate(() => {
+    const title = document.querySelector('#hand-title').getBoundingClientRect()
+    const status = document.querySelector('.round-status').getBoundingClientRect()
+    const overflow = ['#result', '#hand', '#again', '#return-home'].filter(selector => {
+      const box = document.querySelector(selector).getBoundingClientRect()
+      return box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight
+    })
+    return { overlap: title.right > status.left, overflow }
+  })
+  assert.deepEqual(boxes, { overlap: false, overflow: [] })
+  await page.click('#open-settings')
+  await page.getByLabel('OFF', { exact: true }).check()
+  await page.keyboard.press('Escape')
+  const tones = await page.evaluate(() => window.tones.length)
+  await page.click('#again')
+  assert.ok(await page.locator('#result').isHidden())
+  assert.equal(await page.locator('#player').getAttribute('data-celebration'), null)
+  await page.locator('#hand button.drawn').click()
+  assert.match(await page.locator('#result').textContent(), /9 翻$/)
+  assert.equal(await page.evaluate(() => window.tones.length), tones)
+  await page.click('#return-home')
+  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  assert.deepEqual(errors, [])
+}))
+
 test('タブレット幅で設定とフォーカスを切り替え、途中終了・天和・最後のツモからホームへ戻れる', () => fresh(async (context, page) => {
   const ordinary = [0, 4, 8, 12, 16, 20, 24, 28, 32, 17, 21, 25, 29, 33, 13]
   const tenhou = [0, 4, 8, 12, 13]

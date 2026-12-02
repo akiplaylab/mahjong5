@@ -1,12 +1,12 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; meld: Group }
-type Han = 1 | 2 | 3 | 4
+const celebrationLevels = [1, 2, 3, 4] as const
 export const menzenTsumo = '門前清自摸和'
 export type WinResult = Win & {
   yaku: string[]
-  han: Han | null
-  celebration: Han | 'chinroutou' | 'tenhou'
+  han: number | null
+  celebration: typeof celebrationLevels[number] | 'chinroutou' | 'tenhou'
 }
 export type Round = {
   wall: Tile[]
@@ -108,14 +108,25 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
   }
 
   const triplet = win.meld.tiles.every(tile => tile.rank === win.meld.tiles[0].rank)
+  const chun = (tile: Tile) => tile.rank === chunRank
+  const hasChun = tiles.some(chun)
+  const terminalSequence = !triplet && win.meld.tiles.some(terminal)
   const tanyao = tiles.every(tile => tile.rank >= 2 && tile.rank <= 8)
-  const junchan = !triplet && win.meld.tiles.some(terminal) && win.pair.tiles.every(terminal)
-  const yaku = [menzenTsumo]
-  if (junchan) yaku.push('純全帯么九')
-  if (tanyao) yaku.push('断么九')
-  if (triplet) yaku.push('対々和')
-  const han = junchan || (triplet && tanyao) ? 4 : triplet ? 3 : tanyao ? 2 : 1
-  return { ...win, yaku, han, celebration: han }
+  const normalYaku = [
+    [menzenTsumo, 1, true],
+    ['純全帯么九', 3, terminalSequence && win.pair.tiles.every(terminal)],
+    ['断么九', 1, tanyao],
+    ['中', 1, win.meld.tiles.every(chun)],
+    ['対々和', 2, triplet],
+    ['混全帯么九', 2, terminalSequence && win.pair.tiles.every(chun)],
+    ['混老頭', 2, hasChun && tiles.every(tile => terminal(tile) || chun(tile))],
+    ['混一色', 3, hasChun && tiles.some(tile => tile.rank >= 1 && tile.rank <= 9)],
+  ] as const
+  const matched = normalYaku.filter(([, , applies]) => applies)
+  const yaku = matched.map(([name]) => name)
+  const han = matched.reduce<number>((total, [, value]) => total + value, 0)
+  const celebration = celebrationLevels[Math.min(han, celebrationLevels.length) - 1]
+  return { ...win, yaku, han, celebration }
 }
 
 function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number, includeChun: boolean): Round {
