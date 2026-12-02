@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="66" height="90" viewBox="0 0 66 90">
-  <title>1筒</title>
-  <desc>Original geometric artwork created for Mahjong5; no source tile artwork traced.</desc>
+  <title>一筒</title>
+  <desc>Mahjong5 original pinzu v5 candidate; adjusted from v4 by slightly reducing ring heaviness while preserving overall size and central placement.</desc>
   <rect x="0.5" y="0.5" width="65" height="89" rx="4" fill="#FFFFFF" stroke="#A1A6A3" stroke-width="1"/>
-  <g transform="translate(33 45) scale(2.6)"><circle r="10" fill="#182D42"/><circle r="8" fill="none" stroke="#FFFFFF" stroke-width="1.1"/><ellipse cy="-3.7" rx="1.95" ry="2.8" fill="#FFFFFF" transform="rotate(0)"/><ellipse cy="-3.7" rx="1.95" ry="2.8" fill="#FFFFFF" transform="rotate(72)"/><ellipse cy="-3.7" rx="1.95" ry="2.8" fill="#FFFFFF" transform="rotate(144)"/><ellipse cy="-3.7" rx="1.95" ry="2.8" fill="#FFFFFF" transform="rotate(216)"/><ellipse cy="-3.7" rx="1.95" ry="2.8" fill="#FFFFFF" transform="rotate(288)"/><circle r="1.25" fill="#FFFFFF"/></g>
-  <circle cx="33" cy="45" r="11" fill="#C42130" stroke="#FFFFFF" stroke-width="1.5"/><ellipse cx="33" cy="40.8" rx="2" ry="3.3" fill="#FFFFFF" transform="rotate(0 33 45)"/><ellipse cx="33" cy="40.8" rx="2" ry="3.3" fill="#FFFFFF" transform="rotate(72 33 45)"/><ellipse cx="33" cy="40.8" rx="2" ry="3.3" fill="#FFFFFF" transform="rotate(144 33 45)"/><ellipse cx="33" cy="40.8" rx="2" ry="3.3" fill="#FFFFFF" transform="rotate(216 33 45)"/><ellipse cx="33" cy="40.8" rx="2" ry="3.3" fill="#FFFFFF" transform="rotate(288 33 45)"/><circle cx="33" cy="45" r="1.5" fill="#FFFFFF"/>
+  <g transform="translate(33 45) scale(2.86)">
+    <circle r="10" fill="#182D42"/>
+    <circle r="7.7" fill="#FFFFFF"/>
+    <circle r="5.55" fill="#C42130"/>
+    <circle r="2.55" fill="#FFFFFF"/>
+  </g>
 </svg>

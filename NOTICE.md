@@ -1,4 +1,4 @@
-# Mahjong5 牌画像 — 素材の出典と権利（初版・2026-12-02）
+# Mahjong5 牌画像 — 素材の出典と権利（最終採用版・2026-12-03）
 
 ## 萬子・字牌（白を除く）
 
@@ -7,7 +7,7 @@
 - ライセンス: Arphic Public License (Arphic-1999)
 - 参照: https://packages.debian.org/trixie/fonts/fonts-arphic-bkai00mp
 - ライセンス原文: 同梱 `ARPHICPL.TXT`（使用したフォントの name table の license description からそのまま抽出したもの）。
-- 変更: 2026-12-02 にグリフを SVG パスへ変換、中心揃え、拡大縮小、細い同色の輪郭追加、配色と共通牌枠の追加。各 SVG の desc にも明記。
+- 変更: 2026-12-02 にグリフを SVG パスへ変換、中心揃え、拡大縮小、同色の輪郭追加（v2 では太さ・文字間隔・字牌の拡大率を調整）、配色と共通牌枠の追加。各 SVG の desc にも明記。
 - 対象: man1–9.svg、ji1–5.svg、ji7.svg。
 - フォントファイルは同梱しない。SVG は外部フォント不要。上記の公開パッケージから元フォントを入手できる。
 - 単なる図版かフォントの派生物かの解釈に依存せず、保守的に上記 SVG は Arphic Public License の条件で提供する。公開リポジトリにもライセンス本文と変更表示を維持する。全牌を一律 CC0 としない。
@@ -22,4 +22,13 @@
 ## ファイル対応
 
 66 × 90、既存ファイル名を維持。ji1–7 は東、南、西、北、發、白、中の順。
-この ZIP は新規素材の確認・差し替え用。旧素材の Git 履歴や既存のアイコン等は変更していない。
+
+## 採用素材と変更
+
+- 萬子・索子・字牌は [オリジナル v2 ZIP](https://github.com/akiplaylab/mahjong5/issues/32#issuecomment-7348103824) に収録された SVG を使用。
+- 二筒〜九筒は [筒子 v4 ZIP](https://github.com/akiplaylab/mahjong5/issues/32#issuecomment-7351035234) に収録された SVG を使用。
+- 一筒は [Issue #30 の確定済み v5 SVG](https://github.com/akiplaylab/mahjong5/issues/30) を使用。v4 の外径と中央配置を維持し、内側のリングを微調整。
+- 二索〜九索 F：竹の形と配置調整。
+- 一索 I：扇状の尾羽と目玉模様。
+- 萬子・字牌 K：既存の Arphic グリフを太くし、萬子の上下間隔と字牌の大きさを調整。白は変更なし。
+- 個別補正: man9.svg: lower glyph shifted +1.75 to maintain at least 1.2 units vertical clearance / ji5.svg: scale reduced to 0.061400 to fit
