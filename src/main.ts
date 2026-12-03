@@ -1,7 +1,8 @@
 import './style.css'
+import { selectWinProfile } from './celebration'
 import { muteAudio, play, playWin, stopAudio, unlockAudio } from './audio'
-import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, makeWall, menzenTsumo, startRound } from './game'
-import type { DrawLimit, Group, Round } from './game'
+import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, makeWall, menzenTsumo, startRound } from './game'
+import type { DrawLimit, Group, LimitCelebration, Round, WinResult } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -12,10 +13,16 @@ const homeWins = document.querySelector('#home-wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
 const game = document.querySelector<HTMLElement>('#game')!
+const cutIn = document.querySelector<HTMLElement>('#win-cut-in')!
+const cutInTitle = document.querySelector('#win-cut-in-title')!
+const cutInDetail = document.querySelector('#win-cut-in-detail')!
+const particles = document.querySelector('#win-particles')!
 const playButton = document.querySelector<HTMLButtonElement>('#play')!
 const returnHome = document.querySelector<HTMLButtonElement>('#return-home')!
 const status = document.querySelector('#status')!
 const result = document.querySelector<HTMLElement>('#result')!
+const resultTitle = document.querySelector<HTMLElement>('#result-title')!
+const resultDetail = document.querySelector('#result-detail')!
 const waits = document.querySelector<HTMLElement>('#waits')!
 const waitTiles = document.querySelector<HTMLElement>('#wait-tiles')!
 const player = document.querySelector('#player')!
@@ -56,7 +63,7 @@ let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let honorTiles = read('honorTiles') === 'none' ? 'none' : 'chun'
 let round: Round | undefined
-let winBurstCleanup: number | undefined
+let cutInCleanup: number | undefined
 const discardFlights = new Map<Animation, () => void>()
 
 function renderSetting<T>(
@@ -131,42 +138,48 @@ function renderHand(round: Round, newGroups: Group[]) {
   }))
 }
 
-function showWinBurst() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+function clearWinCutIn() {
+  window.clearTimeout(cutInCleanup)
+  cutInCleanup = undefined
+  cutIn.hidden = true
+  cutIn.removeAttribute('data-stage')
+  particles.replaceChildren()
+}
 
-  const firstTile = hand.firstElementChild as HTMLElement
-  const lastTile = hand.lastElementChild as HTMLElement
-  const left = firstTile.offsetLeft
-  const right = lastTile.offsetLeft + lastTile.offsetWidth
-  const center = (left + right) / 2
-  const burst = document.createElement('div')
-  burst.className = 'win-burst'
-  burst.setAttribute('aria-hidden', 'true')
-
-  const hues = [44, 52, 326, 190, 268]
-  const count = 12
-  for (let index = 0; index < count; index++) {
-    const star = document.createElement('span')
-    const angle = (index + .5) * Math.PI * 2 / count
-    const variation = index % 3
-    const x = Math.cos(angle) * ((right - left) / 2 + 10 + variation * 4)
-    const y = Math.sin(angle) * (hand.clientHeight / 2 + 4 + variation * 2)
-    const endX = Math.max(8, Math.min(hand.clientWidth - 8, center + x)) - center
-    star.textContent = index % 2 ? '✦' : '★'
-    star.style.left = `${center}px`
-    star.style.setProperty('--from-x', `${endX * .68}px`)
-    star.style.setProperty('--from-y', `${y * .68}px`)
-    star.style.setProperty('--to-x', `${endX}px`)
-    star.style.setProperty('--to-y', `${y}px`)
-    star.style.setProperty('--hue', String(hues[index % hues.length]))
-    burst.append(star)
+function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number) {
+  clearWinCutIn()
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const duration = reducedMotion ? 950 : profile.duration
+  const delay = reducedMotion ? 0 : (drawDelay + profile.visualDelay) * 1000
+  cutIn.dataset.stage = String(profile.stage)
+  cutInTitle.textContent = title
+  cutInDetail.textContent = detail
+  cutIn.style.setProperty('--cut-delay', `${delay}ms`)
+  cutIn.style.setProperty('--cut-duration', `${duration}ms`)
+  cutIn.style.setProperty('--cut-size', `${profile.size}rem`)
+  cutIn.style.setProperty('--cut-highlight', profile.palette[0])
+  cutIn.style.setProperty('--cut-accent', profile.palette[1])
+  cutIn.style.setProperty('--cut-light-left', profile.palette[2] ?? profile.palette[1])
+  cutIn.style.setProperty('--cut-light-right', profile.palette.at(-1) ?? profile.palette[1])
+  cutIn.style.setProperty('--cut-glow', String(profile.glow))
+  cutIn.style.setProperty('--cut-rays', String(profile.rays))
+  if (!reducedMotion) {
+    for (let index = 0; index < profile.count; index++) {
+      const star = document.createElement('span')
+      const angle = (index + .5) * 2 * Math.PI / profile.count
+      const distance = profile.spread * (.51 + (index % 5) * .105)
+      star.textContent = profile.symbols[index % profile.symbols.length]
+      star.style.color = profile.palette[index % profile.palette.length]
+      star.style.fontSize = `${.64 + (index % 4) * .18 + profile.glow * .5}rem`
+      star.style.setProperty('--star-x', `${Math.cos(angle) * distance * 53}vw`)
+      star.style.setProperty('--star-y', `${(Math.sin(angle) * distance + profile.rise) * 48}vh`)
+      star.style.setProperty('--star-delay', `${profile.particleDelay + (index % 5) * 42}ms`)
+      particles.append(star)
+    }
   }
 
-  hand.append(burst)
-  winBurstCleanup = window.setTimeout(() => {
-    burst.remove()
-    winBurstCleanup = undefined
-  }, 900)
+  cutIn.hidden = false
+  cutInCleanup = window.setTimeout(clearWinCutIn, delay + duration)
 }
 
 function renderWins() {
@@ -187,12 +200,15 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderWins()
   status.textContent = round.phase === 'won' ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}` : ''
-  result.textContent = round.win
-    ? [
-        ...round.win.yaku.filter(yaku => yaku !== menzenTsumo),
-        round.win.han === null ? '役満' : `${round.win.han} 翻`,
-      ].join(' ・ ')
-    : ''
+  const win = round.win
+  const title = win?.han === null ? '役満'
+    : win && Object.hasOwn(limitNames, win.celebration)
+      ? limitNames[win.celebration as LimitCelebration] : ''
+  const yaku = win?.yaku.filter(name => name !== menzenTsumo) ?? []
+  const han = win?.han == null ? [] : [`${win.han} 翻`]
+  resultTitle.textContent = title
+  resultTitle.hidden = !title
+  resultDetail.textContent = (title ? [...han, ...yaku] : [...yaku, ...han]).join(' ・ ')
   result.hidden = !round.win
   waitTiles.replaceChildren(...waitRanks.map(rank => tileFace(rank)))
   waits.hidden = !tenpai
@@ -203,14 +219,18 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   renderHand(round, newGroups)
-  if (round.phase === 'won') showWinBurst()
+  const profile = win ? selectWinProfile(win) : undefined
+  if (profile) showWinCutIn(profile, title || 'ツモ！', (title === '役満' ? yaku : han).join(' ・ '), delay)
 
   if (!soundOn) return
   if (round.drawn) play('draw', delay)
+  if (profile) {
+    playWin(profile, delay)
+    return
+  }
   const newPair = newGroups.some(group => group.kind === 'pair')
   if (newPair) play('pair', delay + .13)
   if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
-  if (round.win) playWin(round.win.celebration, delay + .36)
   if (isDraw) play('roundEnd', delay + .08)
 }
 
@@ -222,14 +242,13 @@ function clearRound() {
     flight.cancel()
     cleanup()
   }
-  window.clearTimeout(winBurstCleanup)
-  winBurstCleanup = undefined
+  clearWinCutIn()
   hand.replaceChildren()
   hand.classList.remove('flash-both')
   discards.replaceChildren()
   waitTiles.replaceChildren()
-  remaining.textContent = status.textContent = result.textContent = ''
-  result.hidden = waits.hidden = legend.hidden = again.hidden = true
+  remaining.textContent = status.textContent = resultTitle.textContent = resultDetail.textContent = ''
+  result.hidden = resultTitle.hidden = waits.hidden = legend.hidden = again.hidden = true
   player.classList.remove('won', 'tenpai')
   player.removeAttribute('data-celebration')
 }
