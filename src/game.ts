@@ -1,6 +1,7 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; meld: Group }
+export type WaitShape = 'ryanmen' | 'kanchan' | 'penchan' | 'tanki' | 'shanpon'
 export const limitNames = {
   mangan: '満貫',
   haneman: '跳満',
@@ -66,19 +67,42 @@ function isMeld([a, b, c]: Tile[]) {
   return a.rank === c.rank || (c.rank <= 9 && a.rank + 1 === b.rank && b.rank + 1 === c.rank)
 }
 
-export function findWin(tiles: Tile[]): Win | undefined {
+function* winningGroups(tiles: Tile[]): Generator<Win> {
   if (tiles.length !== 5) return
   const ordered = sorted(tiles)
   for (let i = 0; i < ordered.length - 1; i++) {
-    if (ordered[i].rank !== ordered[i + 1].rank) continue
-    const rest = ordered.filter((_, index) => index !== i && index !== i + 1)
-    if (isMeld(rest)) {
-      return {
-        pair: { kind: 'pair', tiles: ordered.slice(i, i + 2) },
-        meld: { kind: 'meld', tiles: rest },
+    for (let j = i + 1; j < ordered.length && ordered[i].rank === ordered[j].rank; j++) {
+      const rest = ordered.filter((_, index) => index !== i && index !== j)
+      if (isMeld(rest)) {
+        yield {
+          pair: { kind: 'pair', tiles: [ordered[i], ordered[j]] },
+          meld: { kind: 'meld', tiles: rest },
+        }
       }
     }
   }
+}
+
+export function findWin(tiles: Tile[]): Win | undefined {
+  return winningGroups(tiles).next().value
+}
+
+export function classifyWinningWaits(hand: readonly Tile[], drawn: Tile): Map<WaitShape, Win> {
+  const waits = new Map<WaitShape, Win>()
+  for (const win of winningGroups([...hand, drawn])) {
+    let shape: WaitShape
+    if (win.pair.tiles.includes(drawn)) {
+      shape = 'tanki'
+    } else {
+      const [low, high] = win.meld.tiles.filter(tile => tile !== drawn).map(tile => tile.rank)
+      if (low === high) shape = 'shanpon'
+      else if (high - low === 2) shape = 'kanchan'
+      else if (low === 1 || high === 9) shape = 'penchan'
+      else shape = 'ryanmen'
+    }
+    if (!waits.has(shape)) waits.set(shape, win)
+  }
+  return waits
 }
 
 export function findWaits(hand: readonly Tile[], includeChun: boolean): number[] {
@@ -112,7 +136,7 @@ export function completedGroups(tiles: Tile[]): Map<string, Group> {
   return groups
 }
 
-export function scoreWin(win: Win, firstDraw: boolean): WinResult {
+export function scoreWin(win: Win, firstDraw: boolean, draw?: { hand: readonly Tile[]; drawn: Tile }): WinResult {
   const tiles = [...win.meld.tiles, ...win.pair.tiles]
   const terminal = (tile: Tile) => tile.rank === 1 || tile.rank === 9
   const chinroutou = tiles.every(terminal)
@@ -123,6 +147,10 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
     return { ...win, yaku, han: null, celebration: firstDraw ? 'tenhou' : 'chinroutou' }
   }
 
+  const ryanmen = draw && classifyWinningWaits(draw.hand, draw.drawn).get('ryanmen')
+  const pinfu = ryanmen && ryanmen.pair.tiles.every(tile => tile.rank >= 1 && tile.rank <= 9)
+  if (pinfu) win = ryanmen
+
   const triplet = win.meld.tiles.every(tile => tile.rank === win.meld.tiles[0].rank)
   const chun = (tile: Tile) => tile.rank === chunRank
   const hasChun = tiles.some(chun)
@@ -132,6 +160,7 @@ export function scoreWin(win: Win, firstDraw: boolean): WinResult {
     [menzenTsumo, 1, true],
     ['純全帯么九', 3, terminalSequence && win.pair.tiles.every(terminal)],
     ['断么九', 1, tanyao],
+    ['平和', 1, pinfu],
     ['中', 1, win.meld.tiles.every(chun)],
     ['対々和', 2, triplet],
     ['混全帯么九', 2, terminalSequence && win.pair.tiles.every(chun)],
@@ -151,7 +180,7 @@ function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: numb
   }
   const [drawn, ...remaining] = wall
   const groups = findWin([...hand, drawn])
-  const win = groups && scoreWin(groups, discards.length === 0)
+  const win = groups && scoreWin(groups, discards.length === 0, { hand, drawn })
   return { hand, drawn, wall: remaining, discards, win, includeChun, remainingDraws: remainingDraws - 1,
     phase: win ? 'won' : 'playing' }
 }
