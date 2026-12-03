@@ -86,13 +86,15 @@
   </main>
   <dialog id="settings" aria-labelledby="settings-title">
     <h2 id="settings-title">設定</h2>
-    <fieldset id="draw-limit-field" class="settings-field">
-      <legend>最大ツモ回数</legend>
-      <div id="draw-limit" class="settings-options"></div>
-    </fieldset>
     <fieldset class="settings-field">
       <legend>牌の種類</legend>
       <div id="tile-suit" class="settings-options"></div>
+    </fieldset>
+    <fieldset id="draw-limit-field" class="settings-field">
+      <div class="settings-row">
+        <label for="draw-limit">最大ツモ回数</label>
+        <select id="draw-limit" class="settings-button"></select>
+      </div>
     </fieldset>
     <fieldset class="settings-field">
       <legend>効果音</legend>

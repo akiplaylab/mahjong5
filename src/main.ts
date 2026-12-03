@@ -31,6 +31,7 @@ const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
+const drawLimitSelect = document.querySelector<HTMLSelectElement>('#draw-limit')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
   { id: 'man', label: '萬子', suffix: '萬' },
@@ -334,8 +335,13 @@ again.addEventListener('click', () => {
   focusRound()
 })
 
-renderSetting('draw-limit', drawLimits, drawLimit, limit => limit === 'all' ? '最後まで' : `${limit} 回`, selected => {
-  if (round) return
+for (const limit of drawLimits) {
+  drawLimitSelect.add(new Option(limit === 'all' ? '最後まで' : `${limit} 回`, String(limit)))
+}
+drawLimitSelect.value = String(drawLimit)
+drawLimitSelect.addEventListener('change', () => {
+  const selected = drawLimits.find(limit => String(limit) === drawLimitSelect.value)
+  if (round || selected === undefined) return
   drawLimit = selected
   save('drawLimit', String(drawLimit))
 })
