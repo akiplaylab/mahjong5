@@ -69,6 +69,10 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 #settings form { display: flex; justify-content: flex-end; }
 .settings-field { min-inline-size: 0; margin: 16px 0; padding: 0; border: 0; }
 .settings-field legend { margin-bottom: 6px; padding: 0; font-weight: 650; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-row label { font-weight: 650; }
+#draw-limit { font: inherit; }
+#draw-limit:focus-visible { outline: 3px solid #23704d; outline-offset: 2px; }
 .settings-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-options label {
   display: inline-flex;
