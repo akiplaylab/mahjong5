@@ -442,21 +442,22 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   assert.deepEqual(errors, [])
 }))
 
+const winCases = [
+  { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: '4', title: '', width: 1280, height: 800 },
+  { tiles: [4, 8, 32, 33, 0], han: 5, yaku: '純全帯么九 ・ 平和', stage: 'mangan', title: '満貫', width: 390, height: 844 },
+  { tiles: [0, 4, 8, 36, 37], han: 6, yaku: '混全帯么九 ・ 混一色', stage: 'haneman', title: '跳満', width: 568, height: 320 },
+  { tiles: [16, 17, 36, 37, 38], han: 7, yaku: '中 ・ 対々和 ・ 混一色', stage: 'haneman', title: '跳満', width: 768, height: 1024 },
+  { tiles: [0, 1, 2, 36, 37], han: 8, yaku: '対々和 ・ 混老頭 ・ 混一色', stage: 'baiman', title: '倍満', width: 1280, height: 800 },
+  { tiles: [0, 1, 2, 32, 33], yaku: '清老頭', stage: 'chinroutou', title: '役満', width: 320, height: 568 },
+  { tiles: [8, 9, 10, 24, 25], yaku: '天和', stage: 'tenhou', title: '役満', width: 768, height: 1024, firstDraw: true },
+  { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
+]
+
 test('和了区分・役満・音量エンベロープと動きを減らす設定を画面幅ごとに確認する', () => fresh(async (context, page) => {
-  const cases = [
-    { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: '4', title: '', width: 1280, height: 800 },
-    { tiles: [4, 8, 32, 33, 0], han: 5, yaku: '純全帯么九 ・ 平和', stage: 'mangan', title: '満貫', width: 390, height: 844 },
-    { tiles: [0, 4, 8, 36, 37], han: 6, yaku: '混全帯么九 ・ 混一色', stage: 'haneman', title: '跳満', width: 568, height: 320 },
-    { tiles: [16, 17, 36, 37, 38], han: 7, yaku: '中 ・ 対々和 ・ 混一色', stage: 'haneman', title: '跳満', width: 768, height: 1024 },
-    { tiles: [0, 1, 2, 36, 37], han: 8, yaku: '対々和 ・ 混老頭 ・ 混一色', stage: 'baiman', title: '倍満', width: 1280, height: 800 },
-    { tiles: [0, 1, 2, 32, 33], yaku: '清老頭', stage: 'chinroutou', title: '役満', width: 320, height: 568 },
-    { tiles: [8, 9, 10, 24, 25], yaku: '天和', stage: 'tenhou', title: '役満', width: 768, height: 1024, firstDraw: true },
-    { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
-  ]
-  await useWalls(context, cases.map(({ tiles, firstDraw }) =>
+  await useWalls(context, winCases.map(({ tiles, firstDraw }) =>
     firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]]), true)
   await page.goto(origin + production)
-  for (const { han, yaku, stage, title, width, height, firstDraw } of cases) {
+  for (const { han, yaku, stage, title, width, height, firstDraw } of winCases) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: han === 7 ? 'reduce' : 'no-preference' })
     const beforePlay = await page.evaluate(() => window.toneSchedules.length)
@@ -475,6 +476,10 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     assert.equal(await page.locator('#win-cut-in-title').textContent(), title || 'ツモ！')
     assert.equal(await page.locator('#win-cut-in-detail').textContent(), han ? `${han} 翻` : yaku)
     assert.equal(await cutIn.evaluate(element => getComputedStyle(element).pointerEvents), 'none')
+    const bounds = await cutIn.boundingBox()
+    const maxSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
+    assert.ok(bounds.width <= Math.min(width, 46 * maxSize))
+    assert.ok(bounds.height <= Math.min(height, 32 * maxSize))
     assert.equal(await page.locator('#win-particles span').count(),
       han === 7 ? 0 : ({ mangan: 16, haneman: 20, baiman: 26, chinroutou: 36, tenhou: double ? 44 : 40 }[stage] ?? 12))
     if (han === 7) {
@@ -714,4 +719,34 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 2)
   for (const base of [production, preview]) assert.ok(keys.some(key => key.startsWith(`mahjong5-offline:${origin}${base}:`)))
+}))
+
+test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.env.WIN_SCREENSHOTS }, () => fresh(async (context, page) => {
+  const sizes = [[390, 844], [768, 1024], [1280, 800], [1920, 1080]]
+  const cases = winCases.filter(({ han }) => han !== 7)
+  await useWalls(context, sizes.flatMap(() => cases.map(({ tiles, firstDraw }) =>
+    firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]])))
+  await page.goto(origin + production)
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    for (const { firstDraw, yaku } of cases) {
+      await page.click('#play')
+      if (!firstDraw) await page.locator('#hand button.drawn').click()
+      const cutIn = page.locator('#win-cut-in')
+      const stage = await cutIn.getAttribute('data-stage')
+      assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+      assert.ok((await page.locator('#result-detail').textContent()).includes(yaku))
+      for (const [label, time] of [['rise', 430], ['peak', 990], ['fade', 1440], ['settled', 2000]]) {
+        await page.evaluate(currentTime => {
+          for (const animation of document.getAnimations()) {
+            animation.pause()
+            animation.currentTime = currentTime
+          }
+        }, time)
+        await page.screenshot({ path: join(process.env.WIN_SCREENSHOTS, `${width}-${stage}-${label}.png`) })
+      }
+      await page.click('#return-home')
+    }
+  }
 }))
