@@ -6,14 +6,18 @@
   font-synthesis: none;
 }
 :root:has(#game:not([hidden])):not(:has(#settings[open])) {
-  touch-action: pan-x pan-y;
+  --play-touch-action: pan-x pan-y;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+
+  &, & :is(body, .table, .play-area) {
+    touch-action: var(--play-touch-action);
+  }
 }
 @supports (-webkit-touch-callout: none) {
   :root:has(#game:not([hidden])):not(:has(#settings[open])) {
-    touch-action: manipulation;
+    --play-touch-action: manipulation;
   }
 }
 * { box-sizing: border-box; }

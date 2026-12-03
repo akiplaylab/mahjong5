@@ -633,13 +633,14 @@ test('プレイ画面だけでジェスチャーを制限し、設定とホー�
     const state = await page.locator(target).first().evaluate(element => {
       const root = getComputedStyle(document.documentElement)
       return {
-        touch: root.touchAction,
+        touch: ['html', 'body', '.table', '.play-area'].map(selector =>
+          getComputedStyle(document.querySelector(selector)).touchAction),
         selection: root.userSelect,
         canceled: ['contextmenu', 'dragstart', 'gesturestart', 'gesturechange'].map(type =>
           !element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))),
       }
     })
-    assert.equal(state.touch, blocked ? 'pan-x pan-y' : 'auto')
+    assert.deepEqual(state.touch, Array(4).fill(blocked ? 'pan-x pan-y' : 'auto'))
     assert.equal(state.selection, blocked ? 'none' : 'auto')
     assert.deepEqual(state.canceled, [blocked, blocked, blocked, blocked])
   }
@@ -655,6 +656,25 @@ test('プレイ画面だけでジェスチャーを制限し、設定とホー�
 
   await page.locator('#again').tap()
   await assertGestures('#hand img', true)
+
+  const scale = () => page.evaluate(() => window.visualViewport.scale)
+  const initialScale = await scale()
+  for (const selector of ['body', '.table', '.play-area']) {
+    const { x, y } = await page.locator(selector).evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      const x = Math.round(bounds.left + 4)
+      const y = Math.round(bounds.top + (element.matches('.table') ? 8 : bounds.height / 2))
+      if (document.elementFromPoint(x, y) !== element) {
+        throw new Error('Double-tap target must be on the element itself')
+      }
+      return { x, y }
+    })
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x, y)
+    await page.waitForTimeout(500)
+    assert.equal(await scale(), initialScale, selector)
+  }
+
   await page.locator('#hand button.drawn').tap()
   assert.equal(await page.locator('#discards img').count(), 1)
   await page.locator('#open-settings').press('Enter')
