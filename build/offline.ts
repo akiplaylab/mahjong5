@@ -21,6 +21,11 @@ export function offline(): Plugin {
             this.emitFile({ type: 'asset', fileName, source: await readFile(path) })
           }
         }
+        this.emitFile({
+          type: 'asset',
+          fileName: 'web-common-LICENSE.txt',
+          source: await readFile(new URL('../node_modules/@akiplaylab/web-common/LICENSE', import.meta.url)),
+        })
         const noticeFiles = ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(fileName => ({
           fileName, url: new URL(`../${fileName}`, import.meta.url),
         }))
