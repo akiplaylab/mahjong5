@@ -170,8 +170,8 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
       star.textContent = profile.symbols[index % profile.symbols.length]
       star.style.color = profile.palette[index % profile.palette.length]
       star.style.fontSize = `${.64 + (index % 4) * .18 + profile.glow * .5}rem`
-      star.style.setProperty('--star-x', `${Math.cos(angle) * distance * 53}vw`)
-      star.style.setProperty('--star-y', `${(Math.sin(angle) * distance + profile.rise) * 48}vh`)
+      star.style.setProperty('--star-x', `${Math.cos(angle) * distance * 44}cqw`)
+      star.style.setProperty('--star-y', `${(Math.sin(angle) * distance + profile.rise) * 38}cqh`)
       star.style.setProperty('--star-delay', `${profile.particleDelay + (index % 5) * 42}ms`)
       particles.append(star)
     }

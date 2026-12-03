@@ -209,7 +209,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .won .hand::before {
   content: "";
   position: absolute;
-  inset: -25% 0;
+  inset: -10% 0;
   z-index: -1;
   background: var(--win-light, radial-gradient(ellipse, #f6d588bb, transparent 65%));
   opacity: 0;
@@ -219,13 +219,15 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .win-cut-in {
   position: fixed;
   inset: 0;
+  width: min(100%, 46rem);
+  height: min(100%, 32rem);
+  margin: auto;
   z-index: 10;
   display: grid;
   place-items: center;
   isolation: isolate;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, rgb(8 22 17 / .3), rgb(8 22 17 / .52));
   animation: cut-in-fade var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in::before, .win-cut-in::after {
@@ -235,19 +237,17 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   z-index: -1;
 }
 .win-cut-in::before {
-  inset: -22%;
   background:
-    radial-gradient(ellipse at 50% 50%, var(--cut-accent), transparent 46%),
-    radial-gradient(ellipse at 24% 60%, color-mix(in srgb, var(--cut-light-left) 66%, transparent), transparent 55%),
-    radial-gradient(ellipse at 80% 40%, color-mix(in srgb, var(--cut-light-right) 66%, transparent), transparent 55%);
-  opacity: var(--cut-glow);
+    radial-gradient(ellipse 36% 42% at 50% 50%, var(--cut-accent), transparent),
+    radial-gradient(ellipse 24% 34% at 29% 56%, var(--cut-light-left), transparent),
+    radial-gradient(ellipse 24% 34% at 71% 44%, var(--cut-light-right), transparent);
+  opacity: calc(var(--cut-glow) * .12);
   animation: cut-in-light var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in::after {
   background: repeating-conic-gradient(from 16deg, transparent 0deg 11deg,
     var(--cut-highlight) 14deg, transparent 18deg 32deg);
-  mask-image: radial-gradient(ellipse, transparent 7%, black 29%, transparent 74%);
-  opacity: var(--cut-rays);
+  mask-image: radial-gradient(ellipse closest-side, transparent 15%, black 44%, transparent 96%);
   animation: cut-in-rays var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 .win-cut-in-text {
@@ -260,13 +260,14 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   font-weight: 900;
   line-height: 1.1;
   text-align: center;
-  text-shadow: 0 .045em .07em #10251e, 0 0 .2em var(--cut-accent);
+  border-radius: .32em;
+  background: rgb(20 38 32 / .91);
+  text-shadow: 0 .035em .07em #10251e;
   animation: cut-in-text var(--cut-duration) var(--cut-delay) ease-in-out both;
 }
 #win-cut-in-title {
   display: block;
   color: var(--cut-highlight);
-  -webkit-text-stroke: .018em #fff8;
 }
 #win-cut-in-detail {
   display: block;
@@ -277,20 +278,21 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .win-particles {
   position: absolute;
   inset: 0;
+  container-type: size;
 }
 .win-particles span {
   position: absolute;
   left: 50%;
   top: 50%;
   line-height: 1;
-  text-shadow: 0 0 .5em currentColor;
+  text-shadow: 0 0 .12em #142620;
   animation: cut-in-star calc(var(--cut-duration) - var(--star-delay))
     calc(var(--cut-delay) + var(--star-delay)) ease-in-out both;
 }
 @keyframes cut-in-fade {
   0%, 100% { opacity: 0; }
   10% { opacity: .14; }
-  34%, 70% { opacity: 1; }
+  34%, 62% { opacity: 1; }
 }
 @keyframes cut-in-text {
   0% { opacity: .35; transform: scale(.93); }
@@ -299,18 +301,25 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 @keyframes cut-in-light {
   0% { opacity: 0; transform: scale(.72); }
-  34%, 58% { opacity: var(--cut-glow); }
-  100% { opacity: .12; transform: scale(1.05); }
+  42% { opacity: calc(var(--cut-glow) * .30); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes cut-in-rays {
   0%, 12% { opacity: 0; }
-  43%, 61% { opacity: var(--cut-rays); }
+  48% { opacity: calc(var(--cut-rays) * .26); }
   100% { opacity: 0; }
 }
 @keyframes cut-in-star {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
-  24%, 49% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--star-x), var(--star-y)) rotate(65deg) scale(.4); }
+  28%, 45% { opacity: .86; }
+  45% {
+    transform: translate(calc(-50% + var(--star-x) * .76), calc(-50% + var(--star-y) * .76))
+      rotate(26deg) scale(.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--star-x)), calc(-50% + var(--star-y))) rotate(65deg) scale(.4);
+  }
 }
 [data-celebration="2"] {
   --win-light: radial-gradient(ellipse, #fff4c7, #f8e28c99 32%, transparent 65%);
@@ -382,15 +391,15 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes pair {
-  35% { filter: brightness(1.16) drop-shadow(0 0 8px #ffdc8d); }
+  35% { filter: drop-shadow(0 0 4px #b38a5480); }
 }
 @keyframes meld {
-  34% { transform: translateY(-7px); box-shadow: 0 0 20px 4px #8aefbd, inset 0 0 14px #a4edb9; }
+  34% { transform: translateY(-7px); box-shadow: 0 0 7px #6bb99180; }
   66% { transform: translateY(2px); }
 }
 @keyframes win {
-  38% { opacity: 1; transform: scale(.85); }
-  to { opacity: 0; transform: scale(1.15); }
+  44% { opacity: .22; transform: scale(.88); }
+  to { opacity: 0; transform: scale(1); }
 }
 @media (max-width: 520px) {
   .discards {
@@ -412,5 +421,5 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   .flash-meld { --meld: still-flash 420ms var(--meld-delay, 180ms) ease-out; }
   .won .hand::before { animation-name: still-flash-win; }
 }
-@keyframes still-flash { 35% { box-shadow: 0 0 16px 2px #f4d49b; } }
-@keyframes still-flash-win { 38% { opacity: 1; } }
+@keyframes still-flash { 35% { box-shadow: 0 0 5px #b38a5480; } }
+@keyframes still-flash-win { 44% { opacity: .16; } }
