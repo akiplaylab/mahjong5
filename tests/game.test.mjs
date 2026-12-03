@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
-import { classifyCelebration, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
 
 test('classifies every supported han total and handles unsupported totals', () => {
   const expected = [1, 2, 3, 4, 'mangan', 'haneman', 'haneman', 'baiman',
@@ -44,6 +44,65 @@ test('selects distinct shared celebration profiles and combines both yakuman eff
 })
 
 const tiles = ranks => ranks.map((rank, id) => ({ id, rank }))
+
+test('scores pinfu from the actual winning tile and all legal wait interpretations', () => {
+  const chun = chunRank
+  const cases = [
+    [[5, 5, 6, 7], 8, ['ryanmen'], ['断么九', '平和'], 3],
+    [[5, 5, 6, 8], 7, ['kanchan'], ['断么九'], 2],
+    [[1, 2, 5, 5], 3, ['penchan'], [], 1],
+    [[5, 5, 8, 9], 7, ['penchan'], [], 1],
+    [[5, 6, 7, 8], 8, ['tanki'], ['断么九'], 2],
+    [[5, 6, 7, 8], 5, ['tanki'], ['断么九'], 2],
+    [[3, 3, 5, 5], 3, ['shanpon'], ['断么九', '対々和'], 4],
+    [[6, 7, chun, chun], 8, ['ryanmen'], ['混一色'], 4],
+    [[2, 3, 9, 9], 1, ['ryanmen'], ['純全帯么九', '平和'], 5],
+    [[1, 1, 7, 8], 9, ['ryanmen'], ['純全帯么九', '平和'], 5],
+    [[1, 2, 9, 9], 3, ['penchan'], ['純全帯么九'], 4],
+    [[2, 3, 4, 4], 4, ['ryanmen', 'tanki'], ['断么九', '平和'], 3],
+    [[1, 1, 1, 2], 3, ['penchan'], ['純全帯么九'], 4],
+    [[2, 3, 4, 4], 3, [], [], null],
+  ]
+  for (const [ranks, rank, shapes, yaku, han] of cases) {
+    const [drawn, ...hand] = tiles([rank, ...ranks])
+    for (const winningId of [-1, 10]) {
+      drawn.id = winningId
+      const draw = { hand: [...hand].reverse(), drawn }
+      const groups = findWin([...draw.hand, drawn])
+      assert.deepEqual([...classifyWinningWaits(draw.hand, drawn).keys()].sort(), shapes)
+      if (han === null) {
+        assert.equal(groups, undefined)
+        continue
+      }
+      const result = scoreWin(groups, false, draw)
+      assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku])
+      assert.equal(result.han, han)
+      assert.equal(result.celebration, han === 5 ? 'mangan' : han)
+      if (yaku.includes('平和')) assert.ok(result.meld.tiles.includes(drawn))
+    }
+  }
+})
+
+test('a pinfu-shaped first draw still scores only tenhou', () => {
+  const { win } = startRound(tiles([2, 3, 9, 9, 1]))
+  assert.deepEqual(win.yaku, ['天和'])
+  assert.equal(win.han, null)
+})
+
+test('deals, discards and draws into a mangan pinfu win in both wall configurations', () => {
+  for (const includeChun of [false, true]) {
+    const wall = makeWall(() => .999, includeChun)
+    const openingIds = [4, 8, 32, 33, 16, 0]
+    const initial = startRound([...openingIds.map(id => wall[id]), ...wall.filter(tile => !openingIds.includes(tile.id))])
+    assert.equal(initial.phase, 'playing')
+    const won = discard(initial, initial.drawn.id)
+    assert.equal(won.includeChun, includeChun)
+    assert.equal(won.phase, 'won')
+    assert.deepEqual(won.win.yaku, ['門前清自摸和', '純全帯么九', '平和'])
+    assert.equal(won.win.han, 5)
+    assert.equal(won.win.celebration, 'mangan')
+  }
+})
 
 test('wall contains four copies of each rank with distinct identities and is shuffled', () => {
   for (const includeChun of [false, true]) {
