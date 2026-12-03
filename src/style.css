@@ -101,7 +101,6 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   height: 38px;
   object-fit: contain;
 }
-#honor-tiles img { width: 24px; height: 32px; object-fit: contain; }
 #offline {
   margin-top: 16px;
   padding-top: 12px;

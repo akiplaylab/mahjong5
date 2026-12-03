@@ -31,7 +31,6 @@ const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
-const honorTilesField = document.querySelector<HTMLFieldSetElement>('#honor-tiles-field')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
   { id: 'man', label: '萬子', suffix: '萬' },
@@ -61,7 +60,6 @@ const savedDrawLimit = read('drawLimit')
 let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
   : drawLimits.find(limit => String(limit) === savedDrawLimit) ?? defaultDrawLimit
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
-let honorTiles = read('honorTiles') === 'none' ? 'none' : 'chun'
 let round: Round | undefined
 let cutInCleanup: number | undefined
 const discardFlights = new Map<Animation, () => void>()
@@ -113,8 +111,7 @@ function tileFace(rank: number, id?: number, interactive = false) {
 }
 
 function renderHomeTiles() {
-  const pairRank = honorTiles === 'chun' ? chunRank : 9
-  homeTiles.replaceChildren(...[3, 4, 5, pairRank, pairRank].map(rank => tileFace(rank)))
+  homeTiles.replaceChildren(...[3, 4, 5, chunRank, chunRank].map(rank => tileFace(rank)))
 }
 
 function renderHand(round: Round, newGroups: Group[]) {
@@ -256,7 +253,7 @@ function clearRound() {
 function newRound() {
   clearRound()
   if (soundOn) unlockAudio()
-  round = startRound(makeWall(Math.random, honorTiles === 'chun'), drawLimit)
+  round = startRound(makeWall(), drawLimit)
   updateRoundSettings()
   showRound(round, new Map(), 0)
 }
@@ -359,21 +356,6 @@ renderSetting('tile-suit', tileSuits, tileSuit, suit => {
   renderHomeTiles()
 })
 
-renderSetting('honor-tiles', ['none', 'chun'] as const, honorTiles, option => {
-  if (option === 'none') return 'なし'
-  const label = document.createDocumentFragment()
-  const image = document.createElement('img')
-  image.src = chunImage
-  image.alt = ''
-  label.append(image, '中あり')
-  return label
-}, selected => {
-  if (round) return
-  honorTiles = selected
-  save('honorTiles', honorTiles)
-  renderHomeTiles()
-})
-
 renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF', enabled => {
   soundOn = enabled
   save('sound', soundOn ? 'on' : 'off')
@@ -382,9 +364,7 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
 })
 
 function updateRoundSettings() {
-  for (const field of [drawLimitField, honorTilesField]) {
-    field.hidden = field.disabled = Boolean(round)
-  }
+  drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
 }
 
 openSettings.addEventListener('click', () => settings.showModal())

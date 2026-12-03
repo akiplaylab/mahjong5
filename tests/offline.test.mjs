@@ -279,24 +279,30 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
 }))
 
-test('字牌とツモ上限を復元し、旧設定の 32 回を最後までとして扱う', () => fresh(async (context, page) => {
+test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定と和了回数を維持する', () => fresh(async (context, page) => {
   await context.addInitScript(() => { Math.random = () => .999 })
   await page.goto(origin + production)
   await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
   for (const [saved, honorTiles, remaining] of [
     ['5', 'none', '4'], ['10', 'none', '9'], ['15', 'chun', '14'], ['20', 'chun', '19'],
-    ['32', 'invalid', '35'], ['32', 'none', '31'], ['all', 'chun', '35'], ['invalid', 'invalid', '4'],
+    ['32', 'invalid', '35'], ['32', 'none', '35'], ['all', 'chun', '35'], ['invalid', 'invalid', '4'],
   ]) {
     await page.evaluate(([saved, honorTiles]) => {
+      localStorage.setItem('mahjong5.wins', '23')
+      localStorage.setItem('mahjong5.tileSuit', 'pin')
+      localStorage.setItem('mahjong5.sound', 'off')
       localStorage.setItem('mahjong5.drawLimit', saved)
       localStorage.setItem('mahjong5.honorTiles', honorTiles)
     }, [saved, honorTiles])
     await page.reload()
-    const pair = honorTiles === 'none' ? '九萬' : '中'
+    assert.equal(await page.locator('#home-wins').textContent(), '23')
     assert.deepEqual(await page.locator('#home-tiles .tile').evaluateAll(tiles =>
-      tiles.map(tile => tile.getAttribute('aria-label'))), ['三萬', '四萬', '五萬', pair, pair])
+      tiles.map(tile => tile.getAttribute('aria-label'))), ['三筒', '四筒', '五筒', '中', '中'])
     await page.click('#open-settings')
+    assert.equal(await page.locator('#settings').getByText('字牌', { exact: true }).count(), 0)
+    assert.ok(await page.getByLabel('筒子', { exact: true }).isChecked())
+    assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
     const limitLabel = saved === '32' || saved === 'all' ? '最後まで' : `${saved === 'invalid' ? 5 : saved} 回`
     assert.ok(await page.getByLabel(limitLabel, { exact: true }).isChecked())
     await page.keyboard.press('Escape')
@@ -306,7 +312,7 @@ test('字牌とツモ上限を復元し、旧設定の 32 回を最後までと�
   }
 }))
 
-test('オフラインで中の設定と表示を切り替え、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
+test('新規プロファイルでオフラインの40枚対局を開始し、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
   const first = [4, 8, 16, 36, 37]
   const wall = [...first, ...Array.from({ length: 40 }, (_, id) => id)
     .filter(id => !first.includes(id) && id !== 12), 12]
@@ -321,12 +327,7 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   const drawn = page.locator('#hand button.drawn')
   assert.equal(await pair.getAttribute('aria-label'), '中')
   await page.click('#open-settings')
-  await page.getByLabel('なし', { exact: true }).check()
-  assert.equal(await pair.getAttribute('aria-label'), '九萬')
-  await page.reload()
-  assert.equal(await pair.getAttribute('aria-label'), '九萬')
-  await page.click('#open-settings')
-  await page.getByLabel('中あり', { exact: true }).check()
+  assert.equal(await honorTiles.count(), 0)
   assert.match(await pair.locator('img').getAttribute('src'), /\/assets\/ji7-/)
   await page.getByLabel('最後まで', { exact: true }).check()
   await page.keyboard.press('Escape')
@@ -336,8 +337,7 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   assert.equal(await drawn.getAttribute('aria-label'), '中を捨てる')
   await drawn.click()
   await page.click('#open-settings')
-  assert.ok(await honorTiles.isHidden())
-  assert.ok(await honorTiles.locator('input').first().isDisabled())
+  assert.equal(await honorTiles.count(), 0)
   assert.ok(await page.locator('#draw-limit input').first().isDisabled())
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#discards img').first().getAttribute('src'), /\/assets\/ji7-/)
@@ -356,7 +356,6 @@ test('オフラインで中の設定と表示を切り替え、36 ツモ後の�
   await page.click('#return-home')
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), 'all')
-  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.honorTiles')), 'chun')
 }))
 
 test('スマートフォン幅でオフラインの 9 翻和了を表示し、倍満の演出と消音が機能する', () => fresh(async (context, page) => {
@@ -672,14 +671,14 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   await previewPage.goto(origin + preview)
   await waitStatus(previewPage)
   await context.setOffline(true)
-  for (const [tab, base, wins, suit, pair] of [
-    [page, production, '41', 'pin', '九筒'], [previewPage, preview, '17', 'sou', '中'],
+  for (const [tab, base, wins, suit] of [
+    [page, production, '41', 'pin'], [previewPage, preview, '17', 'sou'],
   ]) {
     await tab.reload()
     assert.equal(await tab.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + base + 'service-worker.js')
     assert.equal(await tab.locator('#home-wins').textContent(), wins)
     assert.ok((await tab.locator('#home-tiles img').first().getAttribute('src')).startsWith(`${base}assets/${suit}`))
-    assert.equal(await tab.locator('#home-tiles .tile').last().getAttribute('aria-label'), pair)
+    assert.equal(await tab.locator('#home-tiles .tile').last().getAttribute('aria-label'), '中')
   }
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 2)
