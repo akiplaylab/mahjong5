@@ -92,7 +92,9 @@ npm run test:offline
 
 ## GitHub Pages への公開
 
-GitHub Actions は [本番](https://akiplaylab.github.io/mahjong5/) に `main` を公開し、同じリポジトリから `main` へのオープン PR を `/mahjong5/test/pr-<PR 番号>/` に公開します。main への push と PR の作成・更新・再オープン・クローズ時に本番とテスト環境一覧を更新します。Actions の「Deploy to GitHub Pages」は `main` を選んで手動実行できます。
+GitHub Actions は [本番](https://akiplaylab.github.io/mahjong5/) に `main` を公開し、同じリポジトリから `main` へのオープン PR を `/mahjong5/test/pr-<PR 番号>/` に公開します。`main` への push と、`pull_request` による PR の作成・更新・再オープン・クローズ・編集の通知で、本番とテスト環境一覧を更新します。タイトル変更は一覧に反映され、ベースブランチを `main` から変更した PR のプレビューは削除されます。
+
+マージ競合などで `pull_request` の通知が実行されず、自動更新されない場合があります。手動で更新するには、リポジトリの「Actions」→「Deploy to GitHub Pages」→「Run workflow」を開き、ブランチに `main` を選んで「Run workflow」を実行します。実行結果と [テスト環境一覧](https://akiplaylab.github.io/mahjong5/test/) を確認します。
 
 ### 受け入れテスト
 
