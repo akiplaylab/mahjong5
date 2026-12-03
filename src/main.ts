@@ -106,7 +106,6 @@ function tileFace(rank: number, id?: number, interactive = false) {
   }
   const image = document.createElement('img')
   image.alt = ''
-  image.draggable = false
   updateTileFace(face, image, rank)
   face.append(image)
   return face
@@ -374,6 +373,17 @@ function updateRoundSettings() {
 
 openSettings.addEventListener('click', () => settings.showModal())
 settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
+
+function preventPlayGesture(event: Event) {
+  if (!game.hidden && !settings.open) event.preventDefault()
+}
+
+for (const type of ['contextmenu', 'dragstart']) {
+  document.addEventListener(type, preventPlayGesture)
+}
+for (const type of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(type, preventPlayGesture, { passive: false })
+}
 renderHomeTiles()
 renderWins()
 audio.bindPageEvents()

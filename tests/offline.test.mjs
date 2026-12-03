@@ -60,10 +60,10 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve))
 })
 
-async function fresh(run) {
+async function fresh(run, options = {}) {
   productionFiles = original
   failedAsset = undefined
-  const context = await browser.newContext({ reducedMotion: 'no-preference' })
+  const context = await browser.newContext({ reducedMotion: 'no-preference', ...options })
   try {
     await run(context, await context.newPage())
   } finally {
@@ -620,6 +620,77 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.locator('#play').press('Enter')
   assert.ok(await page.locator('#game').isVisible())
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 768)
+}))
+
+test('プレイ画面だけでジェスチャーを制限し、設定とホームで解除する', () => fresh(async (context, page) => {
+  const tenhou = [0, 4, 8, 12, 13]
+  const ordinary = [0, 4, 8, 12, 16, 20, 24, 28]
+  await useWalls(context, [tenhou, ordinary])
+  await page.goto(origin + production)
+  await waitStatus(page)
+
+  async function assertGestures(target, blocked) {
+    const state = await page.locator(target).first().evaluate(element => {
+      const root = getComputedStyle(document.documentElement)
+      return {
+        touch: root.touchAction,
+        selection: root.userSelect,
+        canceled: ['contextmenu', 'dragstart', 'gesturestart', 'gesturechange'].map(type =>
+          !element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))),
+      }
+    })
+    assert.equal(state.touch, blocked ? 'pan-x pan-y' : 'auto')
+    assert.equal(state.selection, blocked ? 'none' : 'auto')
+    assert.deepEqual(state.canceled, [blocked, blocked, blocked, blocked])
+  }
+
+  await assertGestures('#home-tiles img', false)
+  await page.locator('#open-settings').tap()
+  await assertGestures('#draw-limit', false)
+  await page.locator('#draw-limit').selectOption('5')
+  await page.keyboard.press('Escape')
+  await page.locator('#play').tap()
+  assert.match(await page.locator('#result').textContent(), /天和/)
+  await assertGestures('#hand img', true)
+
+  await page.locator('#again').tap()
+  await assertGestures('#hand img', true)
+  await page.locator('#hand button.drawn').tap()
+  assert.equal(await page.locator('#discards img').count(), 1)
+  await page.locator('#open-settings').press('Enter')
+  await assertGestures('#settings h2', false)
+  await page.keyboard.press('Escape')
+  await assertGestures('#hand img', true)
+  await page.locator('#hand button.drawn').press('Enter')
+  assert.equal(await page.locator('#discards img').count(), 2)
+  await page.locator('#return-home').press('Enter')
+  await assertGestures('#home-tiles img', false)
+}, { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } }))
+
+test('PC の右クリックと牌画像のドラッグ開始をプレイ画面で抑制する', () => fresh(async (context, page) => {
+  await useWalls(context, [[0, 4, 8, 12, 16]])
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await page.locator('#play').click()
+
+  await page.evaluate(() => {
+    document.addEventListener('contextmenu', event => {
+      document.body.dataset.contextMenuCanceled = String(event.defaultPrevented)
+    }, { once: true })
+    document.addEventListener('dragstart', event => {
+      document.body.dataset.dragStartCanceled = String(event.defaultPrevented)
+    }, { once: true })
+  })
+  const tile = page.locator('#hand img').first()
+  await tile.click({ button: 'right' })
+  await page.locator('body[data-context-menu-canceled="true"]').waitFor({ state: 'attached' })
+  await tile.hover()
+  const { x, y, width, height } = await tile.boundingBox()
+  await page.mouse.down()
+  await page.mouse.move(x + width / 2 + 100, y + height / 2, { steps: 5 })
+  await page.mouse.up()
+  await page.locator('body[data-drag-start-canceled="true"]').waitFor({ state: 'attached' })
+  assert.equal(await page.locator('#discards img').count(), 0)
 }))
 
 test('不正な応答では準備が完了せず、オンライン復帰時に再試行する', () => fresh(async (context, page) => {
