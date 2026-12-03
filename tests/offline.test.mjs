@@ -75,8 +75,8 @@ function waitStatus(page, status = ready) {
   return page.waitForFunction(expected => document.querySelector('#offline-status')?.textContent === expected, status)
 }
 
-async function useWalls(context, walls) {
-  await context.addInitScript(walls => {
+async function useWalls(context, walls, holdTones = false) {
+  await context.addInitScript(({ walls, holdTones }) => {
     const swaps = walls.flatMap(ids => {
       const wall = [...ids, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !ids.includes(id))]
       const randomValues = []
@@ -115,13 +115,13 @@ async function useWalls(context, walls) {
       window.toneSchedules.push({
         pitch: this.frequency.value, start: args[0], envelope: envelopes.get(oscillatorGains.get(this)),
       })
-      return start.apply(this, args)
+      return start.apply(this, holdTones ? [] : args)
     }
     OscillatorNode.prototype.stop = function (...args) {
       if (!args.length) window.canceledTones++
-      return stop.apply(this, args)
+      return stop.apply(this, holdTones && args.length ? [this.context.currentTime + 3601] : args)
     }
-  }, walls)
+  }, { walls, holdTones })
 }
 
 test('未プレイからオフラインで再起動し、ゲーム機能を利用できる', () => fresh(async (context, page) => {
@@ -211,8 +211,10 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     assert.ok([16, 32].includes(images[0][0]))
     assert.deepEqual(images.slice(2), [[180, 180], [1200, 630], [192, 192], [512, 512], [512, 512]])
 
-    for (const file of ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt']) {
-      const source = await readFile(new URL(`../${file}`, import.meta.url))
+    const notices = new Map(['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(file => [file, file]))
+    notices.set('web-common-LICENSE.txt', 'node_modules/@akiplaylab/web-common/LICENSE')
+    for (const [file, sourcePath] of notices) {
+      const source = await readFile(new URL(`../${sourcePath}`, import.meta.url))
       assert.deepEqual(Buffer.from(output.get(file)), source)
       const content = await page.evaluate(async path => {
         const response = await fetch(path)
@@ -452,7 +454,7 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
   ]
   await useWalls(context, cases.map(({ tiles, firstDraw }) =>
-    firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]]))
+    firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]]), true)
   await page.goto(origin + production)
   for (const { han, yaku, stage, title, width, height, firstDraw } of cases) {
     await page.setViewportSize({ width, height })
@@ -543,7 +545,7 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     }
     const tones = await page.evaluate(() => window.canceledTones)
     await page.click('#return-home')
-    if (han !== 7) assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))
+    assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))
     assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
   }
 }))
@@ -553,7 +555,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   const tenhou = [0, 4, 8, 12, 13]
   const lastDrawWin = [0, 4, 8, 12, 16, 20, 24, 28, 13]
   const tenpai = [4, 8, 20, 21, 24, 25, 28, 29, 32, 33, 34, 35, 30, 31]
-  await useWalls(context, [ordinary, tenhou, lastDrawWin, tenpai, ordinary])
+  await useWalls(context, [ordinary, tenhou, lastDrawWin, tenpai, ordinary], true)
   await page.setViewportSize({ width: 768, height: 1024 })
   await page.goto(origin + production)
   await waitStatus(page)

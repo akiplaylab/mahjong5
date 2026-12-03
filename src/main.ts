@@ -1,6 +1,6 @@
 import './style.css'
 import { selectWinProfile } from './celebration'
-import { muteAudio, play, playWin, stopAudio, unlockAudio } from './audio'
+import { createAudio } from './audio'
 import { chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, makeWall, menzenTsumo, startRound } from './game'
 import type { DrawLimit, Group, LimitCelebration, Round, WinResult } from './game'
 import { prepareOffline } from './offline'
@@ -57,6 +57,7 @@ function save(key: string, value: string) {
 let totalWins = Number(read('wins'))
 if (!Number.isSafeInteger(totalWins) || totalWins < 0) totalWins = 0
 let soundOn = read('sound') !== 'off'
+const { lifecycle: audio, play, playWin } = createAudio(() => soundOn)
 const savedDrawLimit = read('drawLimit')
 let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
   : drawLimits.find(limit => String(limit) === savedDrawLimit) ?? defaultDrawLimit
@@ -184,7 +185,7 @@ function renderWins() {
   wins.textContent = homeWins.textContent = String(totalWins)
 }
 
-function showRound(round: Round, previousGroups: Map<string, Group>, delay: number) {
+function showRound(round: Round, previousGroups: Map<string, Group>, delay: number, generation: number) {
   const isDraw = round.phase === 'draw'
   const waitRanks = isDraw ? findWaits(round.hand, round.includeChun) : []
   const tenpai = waitRanks.length > 0
@@ -221,21 +222,20 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   if (profile) showWinCutIn(profile, title || 'ツモ！', (title === '役満' ? yaku : han).join(' ・ '), delay)
 
   if (!soundOn) return
-  if (round.drawn) play('draw', delay)
+  if (round.drawn) play(generation, 'draw', delay)
   if (profile) {
-    playWin(profile, delay)
+    playWin(generation, profile, delay)
     return
   }
   const newPair = newGroups.some(group => group.kind === 'pair')
-  if (newPair) play('pair', delay + .13)
-  if (newGroups.some(group => group.kind === 'meld')) play('meld', delay + (newPair ? .24 : .16))
-  if (isDraw) play('roundEnd', delay + .08)
+  if (newPair) play(generation, 'pair', delay + .13)
+  if (newGroups.some(group => group.kind === 'meld')) play(generation, 'meld', delay + (newPair ? .24 : .16))
+  if (isDraw) play(generation, 'roundEnd', delay + .08)
 }
 
 function clearRound() {
   round = undefined
   updateRoundSettings()
-  stopAudio()
   for (const [flight, cleanup] of discardFlights) {
     flight.cancel()
     cleanup()
@@ -253,10 +253,10 @@ function clearRound() {
 
 function newRound() {
   clearRound()
-  if (soundOn) unlockAudio()
+  const generation = audio.begin('stop')
   round = startRound(makeWall(), drawLimit)
   updateRoundSettings()
-  showRound(round, new Map(), 0)
+  showRound(round, new Map(), 0, generation)
 }
 
 function animateDiscard(face: HTMLElement, from: DOMRect) {
@@ -295,14 +295,12 @@ hand.addEventListener('click', event => {
   if (next === round) return
   round = next
 
-  if (soundOn) {
-    unlockAudio()
-    play('discard', .15)
-  }
+  const generation = audio.begin('pending')
+  play(generation, 'discard', .15)
   const discarded = round.discards[round.discards.length - 1]
   const face = tileFace(discarded.rank, discarded.id)
   discards.append(face)
-  showRound(round, before, .16)
+  showRound(round, before, .16, generation)
   animateDiscard(face, from)
   if (event.detail === 0) {
     const target = again.hidden ? hand.querySelectorAll('button')[index] : again
@@ -323,6 +321,7 @@ playButton.addEventListener('click', () => {
 })
 
 returnHome.addEventListener('click', () => {
+  audio.cancel('stop')
   clearRound()
   game.hidden = returnHome.hidden = true
   home.hidden = false
@@ -365,8 +364,8 @@ renderSetting('tile-suit', tileSuits, tileSuit, suit => {
 renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF', enabled => {
   soundOn = enabled
   save('sound', soundOn ? 'on' : 'off')
-  if (soundOn) unlockAudio()
-  else muteAudio()
+  if (soundOn) audio.prepare()
+  else audio.mute()
 })
 
 function updateRoundSettings() {
@@ -377,4 +376,5 @@ openSettings.addEventListener('click', () => settings.showModal())
 settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
 renderHomeTiles()
 renderWins()
+audio.bindPageEvents()
 prepareOffline()

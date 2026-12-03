@@ -1,27 +1,9 @@
+import { AudioLifecycle } from '@akiplaylab/web-common'
 import type { selectWinProfile } from './celebration'
 
 type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd'
 type WinProfile = ReturnType<typeof selectWinProfile>
 type Note = [number, number, number, number, OscillatorType]
-
-let context: AudioContext | undefined
-let output: GainNode | undefined
-const activeTones = new Set<OscillatorNode>()
-
-export function unlockAudio() {
-  try {
-    if (!context) {
-      context = new AudioContext()
-      output = context.createGain()
-      output.connect(context.destination)
-    }
-    if (output) output.gain.value = 1
-    if (context.state === 'suspended') void context.resume().catch(() => {})
-  } catch {
-    context = undefined
-    output = undefined
-  }
-}
 
 const notes: Record<Cue | WinProfile['cue'] | NonNullable<WinProfile['accentCue']>, Note[]> = {
   draw: [[620, 0, .075, .07, 'sine']],
@@ -66,53 +48,77 @@ const notes: Record<Cue | WinProfile['cue'] | NonNullable<WinProfile['accentCue'
     [1975.53, .21, .36, .07, 'sine'], [1046.5, .21, .37, .08, 'triangle']],
 }
 
-export function playWin(profile: WinProfile, drawDelay: number) {
-  const chord = profile.accentCue ? [...notes[profile.cue], ...notes[profile.accentCue]] : notes[profile.cue]
-  const combinedPeak = chord.reduce((total, [, , , volume]) => total + volume, 0)
-  const gain = Math.min(1, profile.soundPeak / combinedPeak)
-  playNotes(chord, drawDelay + profile.soundDelay, gain, profile.soundAttack)
-}
+const lateToleranceMs = 60
 
-export function muteAudio() {
-  if (output) output.gain.value = 0
-  stopAudio()
-}
+export function createAudio(enabled: () => boolean) {
+  let output: GainNode | undefined
+  const activeTones = new Map<OscillatorNode, GainNode>()
 
-export function stopAudio() {
-  for (const tone of activeTones) {
-    tone.disconnect()
-    tone.stop()
-  }
-  activeTones.clear()
-}
-
-export function play(cue: Cue, delay = 0) {
-  playNotes(notes[cue], delay)
-}
-
-function playNotes(notes: Note[], delay: number, level = 1, attack?: number) {
-  if (!context || !output || context.state === 'closed') return
-  const audio = context
-  const cueStart = audio.currentTime + delay
-  for (const [pitch, offset, duration, volume, type] of notes) {
-    const start = cueStart + offset
-    const end = start + duration
-    const attackEnd = start + Math.min(attack ?? .008, duration * .5)
-    const tone = audio.createOscillator()
-    const gain = audio.createGain()
-    tone.type = type
-    tone.frequency.value = pitch
-    gain.gain.setValueAtTime(.001, start)
-    gain.gain.exponentialRampToValueAtTime(volume * level, attackEnd)
-    if (attack === undefined) gain.gain.exponentialRampToValueAtTime(.001, end)
-    else gain.gain.linearRampToValueAtTime(0, end)
-    tone.connect(gain).connect(output)
-    tone.start(start)
-    tone.stop(end)
-    activeTones.add(tone)
-    tone.onended = () => {
-      if (activeTones.delete(tone)) tone.disconnect()
-      gain.disconnect()
+  function releaseTone(tone: OscillatorNode, gain: GainNode, stop: boolean) {
+    activeTones.delete(tone)
+    tone.onended = null
+    if (stop) {
+      try { tone.stop() } catch {}
     }
+    try { tone.disconnect() } catch {}
+    try { gain.disconnect() } catch {}
+  }
+
+  const lifecycle = new AudioLifecycle({
+    enabled,
+    release(reason) {
+      for (const [tone, gain] of activeTones) releaseTone(tone, gain, true)
+      if (reason === 'replace' && output) {
+        const previousOutput = output
+        output = undefined
+        try { previousOutput.disconnect() } catch {}
+      }
+    },
+  })
+
+  function playNotes(generation: number, chord: Note[], delay: number, level = 1, attack?: number) {
+    lifecycle.play(generation, delay * 1000 + lateToleranceMs, (context, elapsedMs) => {
+      if (!output) {
+        const gain = context.createGain()
+        gain.connect(context.destination)
+        output = gain
+      }
+      const cueStart = context.currentTime + Math.max(0, delay - elapsedMs / 1000)
+      for (const [pitch, offset, duration, volume, type] of chord) {
+        const start = cueStart + offset
+        const end = start + duration
+        const attackEnd = start + Math.min(attack ?? .008, duration * .5)
+        const tone = context.createOscillator()
+        const gain = context.createGain()
+        try {
+          tone.type = type
+          tone.frequency.value = pitch
+          gain.gain.setValueAtTime(.001, start)
+          gain.gain.exponentialRampToValueAtTime(volume * level, attackEnd)
+          if (attack === undefined) gain.gain.exponentialRampToValueAtTime(.001, end)
+          else gain.gain.linearRampToValueAtTime(0, end)
+          tone.connect(gain).connect(output)
+          activeTones.set(tone, gain)
+          tone.onended = () => releaseTone(tone, gain, false)
+          tone.start(start)
+          tone.stop(end)
+        } catch {
+          releaseTone(tone, gain, true)
+        }
+      }
+    })
+  }
+
+  return {
+    lifecycle,
+    play(generation: number, cue: Cue, delay = 0) {
+      playNotes(generation, notes[cue], delay)
+    },
+    playWin(generation: number, profile: WinProfile, drawDelay: number) {
+      const chord = profile.accentCue ? [...notes[profile.cue], ...notes[profile.accentCue]] : notes[profile.cue]
+      const combinedPeak = chord.reduce((total, [, , , volume]) => total + volume, 0)
+      const gain = Math.min(1, profile.soundPeak / combinedPeak)
+      playNotes(generation, chord, drawDelay + profile.soundDelay, gain, profile.soundAttack)
+    },
   }
 }
