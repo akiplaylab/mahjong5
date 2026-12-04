@@ -27,30 +27,50 @@
 <body>
   <main class="table">
     <header class="top">
-      <h1>Mahjong5</h1>
-      <div class="top-actions">
-        <button id="return-home" class="settings-button" type="button" hidden>ホーム</button>
-        <button id="open-settings" class="settings-button" type="button" aria-label="設定" aria-haspopup="dialog">
+      <div class="top-title">
+        <button id="back" class="settings-button" type="button" aria-label="戻る" hidden>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 3h4l.5 2.6 1.8 1 2.5-.8 2 3.4-2 1.8v2l2 1.8-2 3.4-2.5-.8-1.8 1L14 21h-4l-.5-2.6-1.8-1-2.5.8-2-3.4 2-1.8v-2l-2-1.8 2-3.4 2.5.8 1.8-1L10 3Z"/>
-            <circle cx="12" cy="12" r="3"/>
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 5-7 7 7 7"/>
           </svg>
         </button>
+        <h1>Mahjong5</h1>
       </div>
+      <button id="open-settings" class="settings-button" type="button" aria-label="設定" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 3h4l.5 2.6 1.8 1 2.5-.8 2 3.4-2 1.8v2l2 1.8-2 3.4-2.5-.8-1.8 1L14 21h-4l-.5-2.6-1.8-1-2.5.8-2-3.4 2-1.8v-2l-2-1.8 2-3.4 2.5.8 1.8-1L10 3Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
     </header>
 
     <div id="home">
       <div id="home-tiles" class="home-tiles" role="group" aria-label="和了形の例"></div>
-      <button id="play" class="primary-button" type="button">遊ぶ</button>
-      <div class="stats"><div><span>累計和了</span><strong id="home-wins"></strong></div></div>
+      <div class="home-actions">
+        <button id="play" class="primary-button" type="button">遊ぶ</button>
+        <button id="open-challenge" class="primary-button" type="button">チャレンジ</button>
+      </div>
+      <div class="stats">
+        <div><span>累計和了</span><strong id="home-wins"></strong></div>
+        <div><span>累計チャレンジ達成</span><strong id="home-achievements"></strong></div>
+      </div>
     </div>
+
+    <section id="challenge" aria-labelledby="challenge-title" hidden>
+      <h2 id="challenge-title">チャレンジ</h2>
+      <p>最大ツモ回数 <strong id="challenge-draw-limit"></strong></p>
+      <p>打牌選択を楽しむため、チャレンジでは天和となる局を除外しています。ランダムな山には、目標を達成できない局も含まれます。</p>
+      <div id="challenge-goals" class="challenge-goals"></div>
+    </section>
 
     <div id="game" hidden>
       <div class="stats">
         <div><span>残りツモ</span><strong id="remaining"></strong></div>
         <div><span>累計和了</span><strong id="wins"></strong></div>
+        <div id="challenge-stat" hidden><span>累計チャレンジ達成</span><strong id="achievements"></strong></div>
       </div>
+      <p id="challenge-goal" hidden></p>
 
       <div class="play-area">
         <section class="tray" aria-labelledby="discard-title">
@@ -72,11 +92,13 @@
           </div>
           <div id="hand" class="hand"></div>
           <div id="legend" class="legend" hidden><span>面子</span><span>雀頭</span></div>
+          <button id="accept-win" class="primary-button" type="button" hidden>和了する</button>
           <button id="again" class="primary-button" type="button" hidden>もう一度</button>
         </section>
       </div>
     </div>
     <div id="win-cut-in" class="win-cut-in" aria-hidden="true" hidden>
+      <div class="win-effects"></div>
       <div id="win-particles" class="win-particles"></div>
       <div class="win-cut-in-text">
         <span id="win-cut-in-title"></span>

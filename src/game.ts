@@ -25,6 +25,22 @@ export type WinResult = Win & {
   han: number | null
   celebration: ReturnType<typeof classifyCelebration> | 'chinroutou' | 'tenhou'
 }
+export const challengeGoals = {
+  win: '和了', twoHan: '2 翻以上', threeHan: '3 翻以上',
+  mangan: '満貫以上', haneman: '跳満以上', baiman: '倍満以上', yakuman: '役満',
+} as const
+export type ChallengeGoal = keyof typeof challengeGoals
+export type ChallengeSelection = {
+  wallMode: 'random'
+  goal: ChallengeGoal
+}
+
+const challengeThresholds = { twoHan: 2, threeHan: 3, mangan: 4, haneman: 6, baiman: 8 }
+
+export function meetsChallengeGoal(goal: ChallengeGoal, win: Pick<WinResult, 'han'>) {
+  return goal === 'win' || win.han === null || (goal !== 'yakuman' && win.han >= challengeThresholds[goal])
+}
+
 export type Round = {
   wall: Tile[]
   includeChun: boolean
@@ -33,6 +49,8 @@ export type Round = {
   drawn: Tile | undefined
   discards: Tile[]
   win: WinResult | undefined
+  winCandidate?: WinResult
+  goal?: ChallengeGoal
   phase: 'playing' | 'won' | 'draw'
 }
 
@@ -174,21 +192,43 @@ export function scoreWin(win: Win, firstDraw: boolean, draw?: { hand: readonly T
   return { ...win, yaku, han, celebration }
 }
 
-function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number, includeChun: boolean): Round {
+function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: number, includeChun: boolean, goal?: ChallengeGoal): Round {
   if (remainingDraws === 0) {
-    return { hand, wall, discards, remainingDraws, includeChun, drawn: undefined, win: undefined, phase: 'draw' }
+    return { hand, wall, discards, remainingDraws, includeChun, goal, drawn: undefined, win: undefined, phase: 'draw' }
   }
   const [drawn, ...remaining] = wall
   const groups = findWin([...hand, drawn])
-  const win = groups && scoreWin(groups, discards.length === 0, { hand, drawn })
-  return { hand, drawn, wall: remaining, discards, win, includeChun, remainingDraws: remainingDraws - 1,
+  const score = groups && scoreWin(groups, discards.length === 0, { hand, drawn })
+  const winCandidate = score && goal && !meetsChallengeGoal(goal, score) ? score : undefined
+  const win = winCandidate ? undefined : score
+  return { hand, drawn, wall: remaining, discards, win, winCandidate, goal, includeChun, remainingDraws: remainingDraws - 1,
     phase: win ? 'won' : 'playing' }
 }
 
-export function startRound(wall = makeWall(), drawLimit: DrawLimit = defaultDrawLimit) {
+function deal(wall: Tile[], drawLimit: DrawLimit, goal?: ChallengeGoal) {
   const remaining = wall.slice(4)
   const remainingDraws = drawLimit === 'all' ? remaining.length : Math.min(drawLimit, remaining.length)
-  return draw(sorted(wall.slice(0, 4)), remaining, [], remainingDraws, wall.some(tile => tile.rank === chunRank))
+  return draw(sorted(wall.slice(0, 4)), remaining, [], remainingDraws, wall.some(tile => tile.rank === chunRank), goal)
+}
+
+export function startRound(wall = makeWall(), drawLimit: DrawLimit = defaultDrawLimit) {
+  return deal(wall, drawLimit)
+}
+
+function makeChallengeWall(random: () => number) {
+  let wall: Tile[]
+  do { wall = makeWall(random) } while (findWin(wall.slice(0, 5)))
+  return wall
+}
+
+const challengeWallGenerators = { random: makeChallengeWall }
+export function startChallenge(selection: ChallengeSelection, drawLimit: DrawLimit = defaultDrawLimit, random = Math.random) {
+  return deal(challengeWallGenerators[selection.wallMode](random), drawLimit, selection.goal)
+}
+
+export function acceptWin(round: Round): Round {
+  if (round.phase !== 'playing' || !round.winCandidate) return round
+  return { ...round, win: round.winCandidate, winCandidate: undefined, phase: 'won' }
 }
 
 export function discard(round: Round, id: number): Round {
@@ -202,5 +242,6 @@ export function discard(round: Round, id: number): Round {
     [...round.discards, tile],
     round.remainingDraws,
     round.includeChun,
+    round.goal,
   )
 }

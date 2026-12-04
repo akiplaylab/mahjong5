@@ -15,15 +15,10 @@ export default defineConfig(({ mode }) => ({
   build: { assetsInlineLimit: 0, copyPublicDir: false },
   plugins: [offline(), ...(mode === 'pages-test' ? [{
     name: 'pages-preview',
-    transformIndexHtml: () => [
-      { tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' as const },
-      { tag: 'style', children: 'body{grid-template-rows:auto 1fr}', injectTo: 'head' as const },
-      {
-        tag: 'aside',
-        attrs: { style: 'text-align:center;font:12px/1.5 system-ui,sans-serif;margin:4px 0' },
-        children: `TEST · ${previewRevision}`,
-        injectTo: 'body-prepend' as const,
-      },
-    ],
+    transformIndexHtml: (html: string) => ({
+      html: html.replace(/(<dialog id="settings"[\s\S]*?)(<\/dialog>)/,
+        `$1  <p id="preview-revision">TEST · ${previewRevision}</p>\n  $2`),
+      tags: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' as const }],
+    }),
   }] : [])],
 }))
