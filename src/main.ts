@@ -1,5 +1,5 @@
 import './style.css'
-import { selectWinProfile } from './celebration'
+import { challengeConfettiColors, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound } from './game'
 import type { ChallengeGoal, ChallengeSelection, DrawLimit, Group, LimitCelebration, Round } from './game'
@@ -23,7 +23,6 @@ const game = document.querySelector<HTMLElement>('#game')!
 const cutIn = document.querySelector<HTMLElement>('#win-cut-in')!
 const cutInTitle = document.querySelector('#win-cut-in-title')!
 const cutInDetail = document.querySelector('#win-cut-in-detail')!
-const cutInAchievement = document.querySelector<HTMLElement>('#win-cut-in-achievement')!
 const particles = document.querySelector('#win-particles')!
 const playButton = document.querySelector<HTMLButtonElement>('#play')!
 const challengeButton = document.querySelector<HTMLButtonElement>('#open-challenge')!
@@ -158,20 +157,37 @@ function clearWinCutIn() {
   cutInCleanup = undefined
   cutIn.hidden = true
   cutIn.removeAttribute('data-stage')
+  cutIn.removeAttribute('data-achieved')
   particles.replaceChildren()
+}
+
+function addChallengeConfetti() {
+  const count = 28
+  for (let index = 0; index < count; index++) {
+    const piece = document.createElement('span')
+    const angle = (index + .5) * 2 * Math.PI / count
+    const distance = .62 + (index % 5) * .09
+    piece.style.backgroundColor = challengeConfettiColors[index % challengeConfettiColors.length]
+    piece.style.setProperty('--confetti-x', `${Math.cos(angle) * distance * 46}cqw`)
+    piece.style.setProperty('--confetti-y', `${Math.sin(angle) * distance * 42}cqh`)
+    piece.style.setProperty('--confetti-spin', `${140 + (index % 7) * 43}deg`)
+    piece.style.setProperty('--confetti-duration', `${620 + (index % 5) * 45}ms`)
+    particles.append(piece)
+  }
 }
 
 function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number, achieved: boolean) {
   clearWinCutIn()
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const duration = reducedMotion ? 950 : profile.duration
   const delay = reducedMotion ? 0 : (drawDelay + profile.visualDelay) * 1000
   cutIn.dataset.stage = String(profile.stage)
-  cutInTitle.textContent = title
-  cutInDetail.textContent = detail
-  cutInAchievement.hidden = !achieved
+  cutIn.toggleAttribute('data-achieved', achieved)
+  if (achieved) cutInTitle.replaceChildren('チャレンジ', document.createElement('wbr'), '達成！')
+  else cutInTitle.textContent = title || 'ツモ！'
+  cutInDetail.textContent = achieved ? [title, detail].filter(Boolean).join(' ・ ') : detail
   cutIn.style.setProperty('--cut-delay', `${delay}ms`)
-  cutIn.style.setProperty('--cut-duration', `${duration}ms`)
+  cutIn.style.setProperty('--cut-duration', `${winCutInDuration}ms`)
+  cutIn.style.setProperty('--effects-duration', `${profile.duration}ms`)
   cutIn.style.setProperty('--cut-size', `${profile.size}rem`)
   cutIn.style.setProperty('--cut-highlight', profile.palette[0])
   cutIn.style.setProperty('--cut-accent', profile.palette[1])
@@ -179,7 +195,8 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
   cutIn.style.setProperty('--cut-light-right', profile.palette.at(-1) ?? profile.palette[1])
   cutIn.style.setProperty('--cut-glow', String(profile.glow))
   cutIn.style.setProperty('--cut-rays', String(profile.rays))
-  if (!reducedMotion) {
+  if (!reducedMotion && achieved) addChallengeConfetti()
+  if (!reducedMotion && !achieved) {
     for (let index = 0; index < profile.count; index++) {
       const star = document.createElement('span')
       const angle = (index + .5) * 2 * Math.PI / profile.count
@@ -195,7 +212,7 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
   }
 
   cutIn.hidden = false
-  cutInCleanup = window.setTimeout(clearWinCutIn, delay + duration)
+  cutInCleanup = window.setTimeout(clearWinCutIn, delay + winCutInDuration)
 }
 
 function renderStats() {
@@ -249,7 +266,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   acceptButton.hidden = !round.winCandidate
   renderHand(round, newGroups)
   const profile = win ? selectWinProfile(win) : undefined
-  if (profile) showWinCutIn(profile, title || 'ツモ！', (title === '役満' ? yaku : han).join(' ・ '), delay, achieved)
+  if (profile) showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay, achieved)
 
   if (!soundOn) return
   if (drew && round.drawn) play(generation, 'draw', delay)

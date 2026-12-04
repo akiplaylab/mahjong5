@@ -1,5 +1,8 @@
 import type { WinResult } from './game'
 
+export const winCutInDuration = 2500
+export const challengeConfettiColors = ['#ffce64', '#ff8bac', '#91dfba', '#80caff', '#e3b2ff', '#fff2b2']
+
 type Stage = WinResult['celebration']
 type WinCue = 'win' | 'win1' | 'win2' | 'win3' | Exclude<Stage, number>
 type Profile = {

@@ -260,7 +260,9 @@ test('チャレンジをオフラインで開始・再プレイし、確定し�
   await page.locator('#hand button[data-id="20"]').press('Enter')
   assert.match(await page.locator('#result').textContent(), /清老頭.*チャレンジ達成！/)
   await assertPlayFits(page, '#again')
-  assert.equal(await page.locator('#win-cut-in-achievement').isVisible(), true)
+  assert.equal(await page.locator('#win-cut-in-title').textContent(), 'チャレンジ達成！')
+  assert.equal(await page.locator('#win-cut-in-detail').textContent(), '役満 ・ 清老頭')
+  assert.equal(await page.locator('.win-cut-in-text').evaluate(element => element.getAnimations().length), 0)
   await page.waitForFunction(before => window.tones.length > before + 2, tones)
   assert.equal(await page.locator('#wins').textContent(), '12')
   assert.equal(await page.locator('#achievements').textContent(), '1')
@@ -269,6 +271,79 @@ test('チャレンジをオフラインで開始・再プレイし、確定し�
   await page.reload()
   assert.equal(await page.locator('#home-wins').textContent(), '12')
   assert.equal(await page.locator('#home-achievements').textContent(), '1')
+}))
+
+test('和了カットインを読み取れる時間表示し、連続達成でも前局の演出を残さない', () => fresh(async (context, page) => {
+  const oneHan = [0, 4, 8, 16, 20, 17]
+  const mangan = [0, 1, 4, 8, 20, 2]
+  const yakuman = [0, 1, 2, 32, 20, 33]
+  await useWalls(context, [oneHan, oneHan, oneHan, mangan, yakuman])
+  await page.setViewportSize({ width: 375, height: 630 })
+  await page.goto(origin + preview)
+  const cutIn = page.locator('#win-cut-in')
+  const draw = page.locator('#hand button.drawn')
+  const particles = page.locator('#win-particles span')
+  const again = page.locator('#again')
+
+  async function checkCutIn(title, detail, achieved) {
+    assert.equal(await page.locator('#win-cut-in-title').textContent(), title)
+    assert.equal(await page.locator('#win-cut-in-detail').textContent(), detail)
+    assert.equal(await cutIn.evaluate(element => element.hasAttribute('data-achieved')), achieved)
+    const visibility = await cutIn.evaluate(element => {
+      const heading = element.querySelector('#win-cut-in-title')
+      const detail = element.querySelector('#win-cut-in-detail')
+      const text = element.querySelector('.win-cut-in-text')
+      const animation = text.getAnimations()[0]
+      const { duration, delay } = animation.effect.getTiming()
+      const fullOpacity = animation.effect.getKeyframes().filter(frame => Number(frame.opacity) === 1)
+      const { left, right, top, bottom } = heading.getBoundingClientRect()
+      return {
+        duration, delay, offsets: fullOpacity.map(frame => frame.computedOffset),
+        fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
+        primary: parseFloat(getComputedStyle(heading).fontSize) > parseFloat(getComputedStyle(detail).fontSize),
+      }
+    })
+    assert.deepEqual(visibility, { duration: 2500, delay: visibility.delay, offsets: [.12, .88], fits: true, primary: true })
+    assert.ok(visibility.delay >= 0 && visibility.delay < 300)
+    await assertPlayFits(page, '#again')
+  }
+
+  await page.click('#play')
+  await draw.click()
+  await checkCutIn('ツモ！', '1 翻', false)
+  assert.equal(await particles.count(), 12)
+  await page.click('#return-home')
+  assert.equal(await cutIn.isHidden(), true)
+  assert.equal(await particles.count(), 0)
+
+  await page.click('#open-challenge')
+  await page.getByRole('button', { name: '役満', exact: true }).click()
+  await draw.click()
+  assert.equal(await cutIn.isHidden(), true)
+  await page.click('#accept-win')
+  await checkCutIn('ツモ！', '1 翻', false)
+  await page.click('#return-home')
+
+  await page.click('#open-challenge')
+  await page.getByRole('button', { name: '和了', exact: true }).click()
+  for (const [detail, stage] of [['1 翻', '1'], ['満貫 ・ 5 翻', 'mangan'], ['役満 ・ 清老頭', 'chinroutou']]) {
+    await draw.click()
+    await checkCutIn('チャレンジ達成！', detail, true)
+    assert.equal(await cutIn.getAttribute('data-stage'), stage)
+    assert.equal(await particles.count(), 28)
+    assert.deepEqual(await particles.first().evaluate(piece => {
+      const animation = piece.getAnimations()[0]
+      const { delay, duration } = animation.effect.getTiming()
+      return { name: animation.animationName, short: delay + duration < 1200, text: piece.textContent }
+    }), { name: 'challenge-confetti', short: true, text: '' })
+    if (stage !== 'chinroutou') {
+      await again.click()
+      assert.equal(await cutIn.isHidden(), true)
+      assert.equal(await particles.count(), 0)
+    }
+  }
+  await cutIn.waitFor({ state: 'hidden', timeout: 3500 })
+  assert.equal(await particles.count(), 0)
 }))
 
 test('各目標で開始・再プレイでき、狭い画面でも難易度順に並ぶ', () => fresh(async (context, page) => {
@@ -723,7 +798,8 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     assert.ok(layout)
     if (han === 8) {
       const timing = await cutIn.evaluate(element => {
-        const fade = element.getAnimations().find(animation => animation.animationName === 'cut-in-fade')
+        const fade = element.querySelector('.win-effects').getAnimations()
+          .find(animation => animation.animationName === 'effects-fade')
         const star = element.querySelector('#win-particles span').getAnimations()[0]
         const fullOpacity = fade.effect.getKeyframes().find(frame => Number(frame.opacity) === 1)
         return {
