@@ -404,6 +404,7 @@ backButton.addEventListener('click', () => {
   home.hidden = false
   const target = fromGoalSelection ? challengeButton : playButton
   target.focus({ preventScroll: true })
+  offline?.enterHome()
 })
 
 acceptButton.addEventListener('click', () => {
@@ -462,8 +463,13 @@ function updateRoundSettings() {
 }
 
 openSettings.addEventListener('click', () => settings.showModal())
-settings.addEventListener('close', () => openSettings.focus({ preventScroll: true }))
+settings.addEventListener('close', () => {
+  if (document.activeElement === document.body || settings.contains(document.activeElement)) {
+    openSettings.focus({ preventScroll: true })
+  }
+  offline?.resume()
+})
 renderHomeTiles()
 renderStats()
 audio.bindPageEvents()
-prepareOffline()
+const offline = prepareOffline(() => !home.hidden && !settings.open)
