@@ -55,8 +55,8 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   color: inherit;
   white-space: nowrap;
 }
-#open-settings { display: grid; place-items: center; min-width: 44px; padding: 0; }
-.top-actions { display: flex; gap: 8px; }
+#open-settings, #back { display: grid; place-items: center; min-width: 44px; padding: 0; }
+.top-title { display: flex; align-items: center; gap: 8px; }
 .home-tiles {
   display: flex;
   justify-content: center;

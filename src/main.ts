@@ -27,7 +27,7 @@ const particles = document.querySelector('#win-particles')!
 const playButton = document.querySelector<HTMLButtonElement>('#play')!
 const challengeButton = document.querySelector<HTMLButtonElement>('#open-challenge')!
 const acceptButton = document.querySelector<HTMLButtonElement>('#accept-win')!
-const returnHome = document.querySelector<HTMLButtonElement>('#return-home')!
+const backButton = document.querySelector<HTMLButtonElement>('#back')!
 const status = document.querySelector('#status')!
 const result = document.querySelector<HTMLElement>('#result')!
 const resultTitle = document.querySelector<HTMLElement>('#result-title')!
@@ -361,22 +361,26 @@ function focusRound() {
 
 function enterGame() {
   home.hidden = challenge.hidden = true
-  game.hidden = returnHome.hidden = false
+  game.hidden = backButton.hidden = false
   newRound()
   focusRound()
 }
 
 playButton.addEventListener('click', enterGame)
 
-challengeButton.addEventListener('click', () => {
-  home.hidden = true
-  challenge.hidden = returnHome.hidden = false
-  goalButtons.querySelector('button')?.focus({ preventScroll: true })
-})
+function showChallenge(goal?: ChallengeGoal) {
+  home.hidden = game.hidden = true
+  challenge.hidden = backButton.hidden = false
+  const target = goalButtons.querySelector<HTMLButtonElement>(goal ? `button[data-goal="${goal}"]` : 'button')
+  target?.focus({ preventScroll: true })
+}
+
+challengeButton.addEventListener('click', () => showChallenge())
 
 for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, string][]) {
   const button = document.createElement('button')
   button.type = 'button'
+  button.dataset.goal = goal
   button.className = 'primary-button'
   button.textContent = label
   button.addEventListener('click', () => {
@@ -386,14 +390,19 @@ for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, st
   goalButtons.append(button)
 }
 
-returnHome.addEventListener('click', () => {
-  const fromChallenge = !challenge.hidden || Boolean(selection)
+backButton.addEventListener('click', () => {
+  const goal = selection?.goal
+  const fromGoalSelection = !challenge.hidden
   audio.cancel('stop')
   clearRound()
   selection = undefined
-  challenge.hidden = game.hidden = returnHome.hidden = true
+  if (goal) {
+    showChallenge(goal)
+    return
+  }
+  challenge.hidden = game.hidden = backButton.hidden = true
   home.hidden = false
-  const target = fromChallenge ? challengeButton : playButton
+  const target = fromGoalSelection ? challengeButton : playButton
   target.focus({ preventScroll: true })
 })
 
