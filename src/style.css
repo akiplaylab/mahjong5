@@ -56,7 +56,20 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .home-tiles .tile { width: min(16%, 72px); }
 .home-tiles .tile:nth-child(4) { margin-inline-start: clamp(4px, 2vw, 16px); }
 #home .primary-button { min-width: min(200px, 100%); }
+.home-actions, .challenge-goals { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-actions { justify-content: center; margin-inline: var(--table-padding); }
 #home .stats { justify-content: center; padding-bottom: var(--table-padding); }
+#challenge { padding: var(--table-padding); }
+#challenge h2 { color: inherit; font-size: 1.25rem; }
+#challenge p { line-height: 1.6; }
+#challenge .primary-button, #home .primary-button { margin: 0; }
+#challenge-goal {
+  margin: 0 var(--table-padding) 12px;
+  color: #194c32;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+#win-cut-in-achievement { font-size: clamp(.9rem, 4cqw, 1.35rem); }
 #settings {
   width: min(320px, calc(100% - 24px));
   padding: 20px;

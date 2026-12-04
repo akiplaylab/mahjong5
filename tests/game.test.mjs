@@ -2,6 +2,99 @@ import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
+import { acceptWin, meetsChallengeGoal, startChallenge } from '../src/game.ts'
+
+function challengeRandom(...deals) {
+  const samples = deals.flatMap(deal => {
+    if (typeof deal === 'number') return [deal]
+    const ids = [...deal, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !deal.includes(id))]
+    const swaps = []
+    for (let index = ids.length - 1; index > 0; index--) {
+      const id = ids[index]
+      swaps.push((id + .5) / (index + 1))
+      const moved = ids.indexOf(index)
+      if (moved < index) ids[moved] = id
+    }
+    return swaps
+  })
+  return () => {
+    assert.ok(samples.length, 'unexpected random draw')
+    return samples.shift()
+  }
+}
+
+test('checks each challenge threshold and yakuman', () => {
+  for (const [goal, expected] of Object.entries({
+    mangan: [true, true, true, true, true, true],
+    haneman: [false, false, true, true, true, true],
+    baiman: [false, false, false, false, true, true],
+    yakuman: [false, false, false, false, false, false],
+  })) {
+    assert.equal(meetsChallengeGoal(goal, { han: 3 }), false)
+    assert.deepEqual([4, 5, 6, 7, 8, 9].map(han => meetsChallengeGoal(goal, { han })), expected)
+    assert.equal(meetsChallengeGoal(goal, { han: null }), true)
+  }
+})
+
+test('selects fixed goals directly and random goals in four equal intervals, before rejecting tenhou', () => {
+  const deal = [4, 8, 12, 16, 20, 17]
+  const tenhou = [4, 8, 12, 16, 17]
+  const doubleYakuman = [0, 1, 2, 32, 33]
+  for (const [index, goal] of ['mangan', 'haneman', 'baiman', 'yakuman'].entries()) {
+    const fixed = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(deal))
+    assert.equal(fixed.drawn.id, 20)
+    assert.equal(fixed.goal, goal)
+    for (const roll of [index / 4, (index + 1) / 4 - .00001]) {
+      const round = startChallenge({ goal: 'random', wallMode: 'random' }, 5,
+        challengeRandom(roll, tenhou, doubleYakuman, deal))
+      assert.equal(round.goal, goal)
+      assert.equal(round.drawn.id, 20)
+      assert.equal(round.wall[0].id, 17)
+      assert.equal(round.phase, 'playing')
+    }
+  }
+})
+
+test('can accept a low-scoring win once, or discard and clear the candidate on the next draw', () => {
+  const round = startChallenge({ goal: 'mangan', wallMode: 'random' }, 5,
+    challengeRandom([4, 8, 12, 16, 20, 17, 24]))
+  const candidate = discard(round, 20)
+  assert.equal(candidate.phase, 'playing')
+  assert.equal(candidate.win, undefined)
+  assert.equal(candidate.winCandidate.han, 2)
+  const won = acceptWin(candidate)
+  assert.equal(won.phase, 'won')
+  assert.equal(won.win, candidate.winCandidate)
+  assert.equal(won.winCandidate, undefined)
+  assert.equal(acceptWin(won), won)
+  const continued = discard(candidate, 17)
+  assert.equal(continued.drawn.id, 24)
+  assert.equal(continued.winCandidate, undefined)
+  assert.equal(acceptWin(continued), continued)
+})
+
+test('allows either choice on the final draw and automatically confirms a qualifying win', () => {
+  let round = startChallenge({ goal: 'yakuman', wallMode: 'random' }, 5,
+    challengeRandom([4, 8, 12, 16, 20, 24, 28, 32, 17]))
+  for (const id of [20, 24, 28, 32]) round = discard(round, id)
+  assert.equal(round.remainingDraws, 0)
+  assert.equal(acceptWin(round).phase, 'won')
+  const drawn = discard(round, 17)
+  assert.equal(drawn.phase, 'draw')
+  assert.equal(drawn.wall, round.wall)
+  assert.deepEqual(findWaits(drawn.hand, drawn.includeChun), [2, 5])
+
+  for (const [goal, deal, han] of [
+    ['mangan', [0, 1, 4, 8, 20, 2], 5],
+    ['yakuman', [0, 1, 2, 32, 20, 33], null],
+  ]) {
+    const opening = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(deal))
+    const won = discard(opening, 20)
+    assert.equal(won.phase, 'won')
+    assert.equal(won.win.han, han)
+    assert.equal(won.winCandidate, undefined)
+  }
+})
 
 test('classifies every supported han total and handles unsupported totals', () => {
   const expected = [1, 2, 3, 'mangan', 'mangan', 'haneman', 'haneman', 'baiman',

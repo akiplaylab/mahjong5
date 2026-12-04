@@ -78,6 +78,7 @@ function waitStatus(page, status = ready) {
 async function useWalls(context, walls, holdTones = false) {
   await context.addInitScript(({ walls, holdTones }) => {
     const swaps = walls.flatMap(ids => {
+      if (typeof ids === 'number') return [ids]
       const wall = [...ids, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !ids.includes(id))]
       const randomValues = []
       for (let i = wall.length - 1; i > 0; i--) {
@@ -123,6 +124,94 @@ async function useWalls(context, walls, holdTones = false) {
     }
   }, { walls, holdTones })
 }
+
+test('チャレンジをオフラインで開始・再プレイし、確定した和了と達成だけを記録する', () => fresh(async (context, page) => {
+  const candidateDeal = [4, 8, 12, 16, 20, 24, 28, 32, 17]
+  await useWalls(context, [candidateDeal, candidateDeal, [0, 1, 2, 32, 20, 33], candidateDeal])
+  await page.addInitScript(() => {
+    if (localStorage.getItem('mahjong5.wins') === null) localStorage.setItem('mahjong5.wins', '10')
+  })
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await context.setOffline(true)
+  await page.reload()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.click('#open-challenge')
+  assert.deepEqual(await page.locator('#challenge-goals button').allTextContents(),
+    ['ランダム', '満貫以上', '跳満以上', '倍満以上', '役満'])
+  assert.equal(await page.locator('#challenge-draw-limit').textContent(), '5 回')
+  await page.click('#return-home')
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'open-challenge')
+  await page.keyboard.press('Enter')
+  const yakuman = page.getByRole('button', { name: '役満', exact: true })
+  await yakuman.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('#challenge-goal').textContent(), '役満を狙え！')
+
+  for (const id of [20, 24, 28, 32]) await page.locator(`#hand button[data-id="${id}"]`).press('Enter')
+  assert.equal(await page.locator('#remaining').textContent(), '0')
+  assert.match(await page.locator('#status').textContent(), /和了可能 ・ 2 翻/)
+  assert.equal(await page.locator('#win-cut-in').isVisible(), false)
+  assert.equal(await page.locator('#wins').textContent(), '10')
+  await page.locator('#hand button[data-id="17"]').press('Enter')
+  assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
+  assert.equal(await page.locator('#waits').isVisible(), true)
+  assert.equal(await page.locator('#accept-win').isVisible(), false)
+  await page.locator('#again').press('Enter')
+  assert.equal(await page.locator('#challenge-goal').textContent(), '役満を狙え！')
+  for (const id of [20, 24, 28, 32]) await page.locator(`#hand button[data-id="${id}"]`).press('Enter')
+  await page.locator('#accept-win').press('Enter')
+  assert.match(await page.locator('#result').textContent(), /目標未達成/)
+  assert.equal(await page.locator('#wins').textContent(), '11')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
+  assert.equal(await page.locator('#win-particles span').count(), 0)
+  assert.equal(await page.locator('#accept-win').isVisible(), false)
+
+  await page.locator('#again').press('Enter')
+  const tones = await page.evaluate(() => window.tones.length)
+  await page.locator('#hand button[data-id="20"]').press('Enter')
+  assert.match(await page.locator('#result').textContent(), /清老頭.*チャレンジ達成！/)
+  assert.equal(await page.locator('#win-cut-in-achievement').isVisible(), true)
+  await page.waitForFunction(before => window.tones.length > before + 2, tones)
+  assert.equal(await page.locator('#wins').textContent(), '12')
+  assert.equal(await page.locator('#achievements').textContent(), '1')
+  await page.locator('#again').press('Enter')
+  await page.click('#return-home')
+  await page.reload()
+  assert.equal(await page.locator('#home-wins').textContent(), '12')
+  assert.equal(await page.locator('#home-achievements').textContent(), '1')
+}))
+
+test('ランダム目標を再抽選し、画面幅にかかわらず選択と打牌を続けられる', () => fresh(async (context, page) => {
+  await useWalls(context, [.02, [0, 1, 4, 8, 20, 2], .98, [4, 8, 12, 16, 20, 17, 24]])
+  await page.addInitScript(() => localStorage.setItem('mahjong5.drawLimit', '10'))
+  await page.goto(origin + preview)
+  await page.goto(origin + production)
+  for (const [width, height] of [[320, 640], [768, 1024], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    await page.click('#open-challenge')
+    assert.equal(await page.locator('#challenge-draw-limit').textContent(), '10 回')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('#return-home')
+  }
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.click('#open-challenge')
+  await page.getByRole('button', { name: 'ランダム', exact: true }).click()
+  assert.equal(await page.locator('#remaining').textContent(), '9')
+  assert.equal(await page.locator('#challenge-goal').textContent(), '満貫以上を狙え！')
+  await page.locator('#hand button[data-id="20"]').click()
+  await page.click('#again')
+  assert.equal(await page.locator('#challenge-goal').textContent(), '役満を狙え！')
+  await page.locator('#hand button[data-id="20"]').click()
+  assert.equal(await page.locator('#accept-win').isVisible(), true)
+  await page.locator('#hand button[data-id="17"]').click()
+  assert.equal(await page.locator('#accept-win').isVisible(), false)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.equal(await page.locator('#wins').textContent(), '1')
+  assert.equal(await page.locator('#achievements').textContent(), '1')
+  await page.goto(origin + preview)
+  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+}))
 
 test('未プレイからオフラインで再起動し、ゲーム機能を利用できる', () => fresh(async (context, page) => {
   await useWalls(context, [[0, 4, 8, 12, 16, 13]])
