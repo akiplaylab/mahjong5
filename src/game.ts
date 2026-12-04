@@ -13,8 +13,8 @@ export type LimitCelebration = keyof typeof limitNames
 
 export function classifyCelebration(han: number): 1 | 2 | 3 | 4 | LimitCelebration {
   if (!Number.isInteger(han) || han < 1 || han > 12) return 4
-  if (han === 1 || han === 2 || han === 3 || han === 4) return han
-  if (han === 5) return 'mangan'
+  if (han === 1 || han === 2 || han === 3) return han
+  if (han <= 5) return 'mangan'
   if (han <= 7) return 'haneman'
   if (han <= 10) return 'baiman'
   return 'sanbaiman'

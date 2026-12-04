@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
 
 test('classifies every supported han total and handles unsupported totals', () => {
-  const expected = [1, 2, 3, 4, 'mangan', 'haneman', 'haneman', 'baiman',
+  const expected = [1, 2, 3, 'mangan', 'mangan', 'haneman', 'haneman', 'baiman',
     'baiman', 'baiman', 'sanbaiman', 'sanbaiman']
   assert.deepEqual(expected.map((_, index) => classifyCelebration(index + 1)), expected)
   assert.deepEqual(Object.values(limitNames), ['満貫', '跳満', '倍満', '三倍満'])
@@ -77,7 +77,7 @@ test('scores pinfu from the actual winning tile and all legal wait interpretatio
       const result = scoreWin(groups, false, draw)
       assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku])
       assert.equal(result.han, han)
-      assert.equal(result.celebration, han === 5 ? 'mangan' : han)
+      assert.equal(result.celebration, han >= 4 ? 'mangan' : han)
       if (yaku.includes('平和')) assert.ok(result.meld.tiles.includes(drawn))
     }
   }
@@ -262,7 +262,7 @@ test('scores one to four han, including menzen tsumo and stacked normal yaku', (
     const result = scoreWin(findWin(tiles(ranks)), false)
     assert.deepEqual(result.yaku, han === null ? yaku : ['門前清自摸和', ...yaku], ranks.join(''))
     assert.equal(result.han, han)
-    assert.equal(result.celebration, han ?? 'chinroutou')
+    assert.equal(result.celebration, han === null ? 'chinroutou' : han === 4 ? 'mangan' : han)
   }
 })
 
@@ -298,7 +298,7 @@ test('scores each red dragon yaku and selects its celebration', () => {
     const result = scoreWin(findWin(tiles(ranks)), false)
     assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku], ranks.join(','))
     assert.equal(result.han, han, ranks.join(','))
-    assert.equal(result.celebration, { 4: 4, 6: 'haneman', 7: 'haneman', 8: 'baiman', 9: 'baiman' }[han], ranks.join(','))
+    assert.equal(result.celebration, { 4: 'mangan', 6: 'haneman', 7: 'haneman', 8: 'baiman', 9: 'baiman' }[han], ranks.join(','))
   }
 
   const first = startRound(tiles([1, 1, chun, chun, chun]))

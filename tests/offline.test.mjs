@@ -443,7 +443,7 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
 }))
 
 const winCases = [
-  { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: '4', title: '', width: 1280, height: 800 },
+  { tiles: [4, 8, 12, 36, 37], han: 4, yaku: '混一色', stage: 'mangan', title: '満貫', width: 1280, height: 800 },
   { tiles: [4, 8, 32, 33, 0], han: 5, yaku: '純全帯么九 ・ 平和', stage: 'mangan', title: '満貫', width: 390, height: 844 },
   { tiles: [0, 4, 8, 36, 37], han: 6, yaku: '混全帯么九 ・ 混一色', stage: 'haneman', title: '跳満', width: 568, height: 320 },
   { tiles: [16, 17, 36, 37, 38], han: 7, yaku: '中 ・ 対々和 ・ 混一色', stage: 'haneman', title: '跳満', width: 768, height: 1024 },
@@ -489,14 +489,14 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
       assert.equal(await page.locator('#hand .tile').count(), 5)
     }
     const winTones = await page.evaluate(from => window.toneSchedules.slice(from), firstWinTone)
-    const expectedCount = double ? 9 : { 4: 6, mangan: 6, haneman: 7, baiman: 8, chinroutou: 5, tenhou: 6 }[stage]
+    const expectedCount = double ? 9 : { mangan: 6, haneman: 7, baiman: 8, chinroutou: 5, tenhou: 6 }[stage]
     const drawIndex = firstDraw ? 0 : 2
     assert.equal(winTones.length, drawIndex + 1 + expectedCount)
     if (!firstDraw) assert.deepEqual(winTones.slice(0, drawIndex).map(tone => tone.pitch), [155, 390])
     const draw = winTones[drawIndex]
     assert.equal(draw.pitch, 620)
     const fanfare = winTones.slice(drawIndex + 1)
-    if (han === 5) assert.deepEqual(fanfare.map(tone => Math.round(tone.pitch)), [196, 392, 587, 784, 1175, 1568])
+    if (stage === 'mangan') assert.deepEqual(fanfare.map(tone => Math.round(tone.pitch)), [196, 392, 587, 784, 1175, 1568])
     const soundDelay = fanfare[0].start - draw.start
     assert.ok(soundDelay >= .18 && soundDelay <= .24)
     if (double) assert.ok(fanfare.some(tone => Math.round(tone.pitch) === 131))
