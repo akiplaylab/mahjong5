@@ -6,7 +6,6 @@ import { acceptWin, meetsChallengeGoal, startChallenge } from '../src/game.ts'
 
 function challengeRandom(...deals) {
   const samples = deals.flatMap(deal => {
-    if (typeof deal === 'number') return [deal]
     const ids = [...deal, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !deal.includes(id))]
     const swaps = []
     for (let index = ids.length - 1; index > 0; index--) {
@@ -25,33 +24,29 @@ function challengeRandom(...deals) {
 
 test('checks each challenge threshold and yakuman', () => {
   for (const [goal, expected] of Object.entries({
-    mangan: [true, true, true, true, true, true],
-    haneman: [false, false, true, true, true, true],
-    baiman: [false, false, false, false, true, true],
-    yakuman: [false, false, false, false, false, false],
+    win: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    twoHan: [2, 3, 4, 5, 6, 7, 8, 9],
+    threeHan: [3, 4, 5, 6, 7, 8, 9],
+    mangan: [4, 5, 6, 7, 8, 9],
+    haneman: [6, 7, 8, 9],
+    baiman: [8, 9],
+    yakuman: [],
   })) {
-    assert.equal(meetsChallengeGoal(goal, { han: 3 }), false)
-    assert.deepEqual([4, 5, 6, 7, 8, 9].map(han => meetsChallengeGoal(goal, { han })), expected)
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter(han => meetsChallengeGoal(goal, { han })), expected)
     assert.equal(meetsChallengeGoal(goal, { han: null }), true)
   }
 })
 
-test('selects fixed goals directly and random goals in four equal intervals, before rejecting tenhou', () => {
+test('keeps every selected goal while rejecting tenhou, including a double yakuman', () => {
   const deal = [4, 8, 12, 16, 20, 17]
   const tenhou = [4, 8, 12, 16, 17]
   const doubleYakuman = [0, 1, 2, 32, 33]
-  for (const [index, goal] of ['mangan', 'haneman', 'baiman', 'yakuman'].entries()) {
-    const fixed = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(deal))
-    assert.equal(fixed.drawn.id, 20)
-    assert.equal(fixed.goal, goal)
-    for (const roll of [index / 4, (index + 1) / 4 - .00001]) {
-      const round = startChallenge({ goal: 'random', wallMode: 'random' }, 5,
-        challengeRandom(roll, tenhou, doubleYakuman, deal))
-      assert.equal(round.goal, goal)
-      assert.equal(round.drawn.id, 20)
-      assert.equal(round.wall[0].id, 17)
-      assert.equal(round.phase, 'playing')
-    }
+  for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
+    const round = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(tenhou, doubleYakuman, deal))
+    assert.equal(round.goal, goal)
+    assert.equal(round.drawn.id, 20)
+    assert.equal(round.wall[0].id, 17)
+    assert.equal(round.phase, 'playing')
   }
 })
 
@@ -85,6 +80,8 @@ test('allows either choice on the final draw and automatically confirms a qualif
   assert.deepEqual(findWaits(drawn.hand, drawn.includeChun), [2, 5])
 
   for (const [goal, deal, han] of [
+    ['win', [0, 4, 8, 16, 20, 17], 1],
+    ['twoHan', [4, 8, 12, 16, 20, 17], 2],
     ['mangan', [0, 1, 4, 8, 20, 2], 5],
     ['yakuman', [0, 1, 2, 32, 20, 33], null],
   ]) {

@@ -26,18 +26,19 @@ export type WinResult = Win & {
   celebration: ReturnType<typeof classifyCelebration> | 'chinroutou' | 'tenhou'
 }
 export const challengeGoals = {
+  win: '和了', twoHan: '2 翻以上', threeHan: '3 翻以上',
   mangan: '満貫以上', haneman: '跳満以上', baiman: '倍満以上', yakuman: '役満',
 } as const
 export type ChallengeGoal = keyof typeof challengeGoals
 export type ChallengeSelection = {
   wallMode: 'random'
-  goal: ChallengeGoal | 'random'
+  goal: ChallengeGoal
 }
 
-const challengeThresholds = { mangan: 4, haneman: 6, baiman: 8 }
+const challengeThresholds = { twoHan: 2, threeHan: 3, mangan: 4, haneman: 6, baiman: 8 }
 
 export function meetsChallengeGoal(goal: ChallengeGoal, win: Pick<WinResult, 'han'>) {
-  return win.han === null || (goal !== 'yakuman' && win.han >= challengeThresholds[goal])
+  return goal === 'win' || win.han === null || (goal !== 'yakuman' && win.han >= challengeThresholds[goal])
 }
 
 export type Round = {
@@ -221,11 +222,8 @@ function makeChallengeWall(random: () => number) {
 }
 
 const challengeWallGenerators = { random: makeChallengeWall }
-const goals = Object.keys(challengeGoals) as ChallengeGoal[]
-
 export function startChallenge(selection: ChallengeSelection, drawLimit: DrawLimit = defaultDrawLimit, random = Math.random) {
-  const goal = selection.goal === 'random' ? goals[Math.floor(random() * goals.length)] : selection.goal
-  return deal(challengeWallGenerators[selection.wallMode](random), drawLimit, goal)
+  return deal(challengeWallGenerators[selection.wallMode](random), drawLimit, selection.goal)
 }
 
 export function acceptWin(round: Round): Round {
