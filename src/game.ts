@@ -58,6 +58,44 @@ export const defaultDrawLimit = 5
 export const drawLimits = [5, 10, 15, 20, 'all'] as const
 export type DrawLimit = typeof drawLimits[number]
 export const chunRank = 37
+const yakuValues = {
+  tsumo: [menzenTsumo, 1],
+  tanyao: ['断么九', 1],
+  pinfu: ['平和', 1],
+  chun: ['中', 1],
+  toitoi: ['対々和', 2],
+  chanta: ['混全帯么九', 2],
+  honroutou: ['混老頭', 2],
+  junchan: ['純全帯么九', 3],
+  honitsu: ['混一色', 3],
+  chinroutou: ['清老頭', null],
+  tenhou: ['天和', null],
+} as const
+
+function yakuExample(
+  key: keyof typeof yakuValues,
+  hand: [number, number, number, number],
+  drawn: number,
+  condition: string,
+  also: (keyof typeof yakuValues)[] = [],
+) {
+  const [name, han] = yakuValues[key]
+  return { name, han, hand, drawn, condition, also: also.map(key => yakuValues[key][0]), firstDraw: key === 'tenhou' }
+}
+
+export const yakuGuide = [
+  yakuExample('tsumo', [1, 3, 5, 5], 2, 'ツモで和了する。'),
+  yakuExample('tanyao', [3, 5, 7, 7], 4, '2〜8 の数牌だけで構成する。'),
+  yakuExample('pinfu', [1, 1, 4, 5], 6, '数牌の雀頭と順子を作り、両面待ちで和了する。この例は 3・6 待ち。'),
+  yakuExample('chun', [5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['toitoi', 'honitsu']),
+  yakuExample('toitoi', [2, 2, 9, 9], 2, '刻子と雀頭で構成する。'),
+  yakuExample('chanta', [1, 3, chunRank, chunRank], 2, '1 または 9 を含む順子と中の雀頭を作る。', ['honitsu']),
+  yakuExample('honroutou', [1, 1, chunRank, chunRank], 1, '1・9・中だけで構成し、中を含む。', ['toitoi', 'honitsu']),
+  yakuExample('junchan', [1, 3, 9, 9], 2, '1 または 9 を含む順子と、1 または 9 の雀頭を作る。'),
+  yakuExample('honitsu', [4, 6, chunRank, chunRank], 5, '数牌と中の両方を使う。'),
+  yakuExample('chinroutou', [1, 1, 9, 9], 1, '1・9 の数牌だけで構成する。'),
+  yakuExample('tenhou', [1, 3, 5, 5], 2, '通常プレイの最初のツモで和了する。チャレンジでは対象外。'),
+]
 const numberRanks = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 const ranksWithChun = [...numberRanks, chunRank]
 
@@ -160,8 +198,8 @@ export function scoreWin(win: Win, firstDraw: boolean, draw?: { hand: readonly T
   const chinroutou = tiles.every(terminal)
   if (firstDraw || chinroutou) {
     const yaku = []
-    if (firstDraw) yaku.push('天和')
-    if (chinroutou) yaku.push('清老頭')
+    if (firstDraw) yaku.push(yakuValues.tenhou[0])
+    if (chinroutou) yaku.push(yakuValues.chinroutou[0])
     return { ...win, yaku, han: null, celebration: firstDraw ? 'tenhou' : 'chinroutou' }
   }
 
@@ -175,15 +213,15 @@ export function scoreWin(win: Win, firstDraw: boolean, draw?: { hand: readonly T
   const terminalSequence = !triplet && win.meld.tiles.some(terminal)
   const tanyao = tiles.every(tile => tile.rank >= 2 && tile.rank <= 8)
   const normalYaku = [
-    [menzenTsumo, 1, true],
-    ['純全帯么九', 3, terminalSequence && win.pair.tiles.every(terminal)],
-    ['断么九', 1, tanyao],
-    ['平和', 1, pinfu],
-    ['中', 1, win.meld.tiles.every(chun)],
-    ['対々和', 2, triplet],
-    ['混全帯么九', 2, terminalSequence && win.pair.tiles.every(chun)],
-    ['混老頭', 2, hasChun && tiles.every(tile => terminal(tile) || chun(tile))],
-    ['混一色', 3, hasChun && tiles.some(tile => tile.rank >= 1 && tile.rank <= 9)],
+    [...yakuValues.tsumo, true],
+    [...yakuValues.junchan, terminalSequence && win.pair.tiles.every(terminal)],
+    [...yakuValues.tanyao, tanyao],
+    [...yakuValues.pinfu, pinfu],
+    [...yakuValues.chun, win.meld.tiles.every(chun)],
+    [...yakuValues.toitoi, triplet],
+    [...yakuValues.chanta, terminalSequence && win.pair.tiles.every(chun)],
+    [...yakuValues.honroutou, hasChun && tiles.every(tile => terminal(tile) || chun(tile))],
+    [...yakuValues.honitsu, hasChun && tiles.some(tile => tile.rank >= 1 && tile.rank <= 9)],
   ] as const
   const matched = normalYaku.filter(([, , applies]) => applies)
   const yaku = matched.map(([name]) => name)

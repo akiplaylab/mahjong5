@@ -144,6 +144,112 @@ async function assertPlayFits(page, action) {
   if (action) assert.ok(await page.locator(action).isVisible())
 }
 
+test('役一覧を狭い画面から PC まで内部スクロールでき、設定とは同時に開かない', () => fresh(async (context, page) => {
+  await page.goto(origin + production)
+  const open = page.getByRole('button', { name: '役一覧' })
+  const dialog = page.getByRole('dialog', { name: '役一覧' })
+  const close = dialog.getByRole('button', { name: '閉じる' })
+  const scroll = dialog.getByRole('region')
+  await page.click('#open-challenge')
+  for (const [width, height] of [[320, 568], [375, 630], [768, 900], [1280, 900]]) {
+    await page.setViewportSize({ width, height })
+    const header = await Promise.all(['#back', '.top h1', '#open-yaku', '#open-settings']
+      .map(selector => page.locator(selector).boundingBox()))
+    assert.ok(header.every((box, index) => box.x >= (index ? header[index - 1].x + header[index - 1].width : 0)
+      && box.x + box.width <= width))
+    await open.press('Enter')
+    assert.equal(await close.evaluate(button => button === document.activeElement), true)
+    assert.deepEqual(await dialog.locator('h3').allTextContents(), ['1 翻', '2 翻', '3 翻', '役満'])
+    assert.equal(await dialog.locator('article').count(), 11)
+    await page.locator('#open-settings').evaluate(button => button.click())
+    assert.equal(await page.locator('#settings').isHidden(), true)
+    if (width === 375) {
+      const session = await context.newCDPSession(page)
+      const region = await scroll.boundingBox()
+      await session.send('Input.synthesizeScrollGesture', {
+        x: Math.round(region.x + region.width / 2), y: Math.round(region.y + region.height / 2),
+        yDistance: -180, gestureSourceType: 'touch',
+      })
+      await page.waitForFunction(() => document.querySelector('#yaku-scroll').scrollTop > 0)
+      await session.detach()
+    }
+    await page.keyboard.press('Tab')
+    assert.equal(await scroll.evaluate(region => region === document.activeElement), true)
+    await page.keyboard.press('End')
+    await page.waitForFunction(() => {
+      const region = document.querySelector('#yaku-scroll')
+      return region.scrollTop > 0 && region.scrollHeight - region.scrollTop - region.clientHeight <= 1
+    })
+    const bounds = await close.boundingBox()
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height)
+    assert.deepEqual(await page.evaluate(() => [
+      document.documentElement.scrollWidth, document.documentElement.scrollHeight, scrollX, scrollY,
+    ]), [width, height, 0, 0])
+    await page.keyboard.press('Escape')
+    assert.equal(await open.evaluate(button => button === document.activeElement), true)
+  }
+  await page.click('#open-settings')
+  await open.evaluate(button => button.click())
+  assert.equal(await dialog.isHidden(), true)
+}))
+
+test('PR プレビューの役一覧はオフラインで牌種と対局状態を維持する', () => fresh(async (context, page) => {
+  await useWalls(context, [[0, 4, 8, 12, 16, 20, 24, 28, 32], [4, 8, 12, 16, 20, 17]])
+  await page.setViewportSize({ width: 375, height: 630 })
+  await page.goto(origin + preview)
+  await waitStatus(page)
+  await page.reload()
+  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  await context.setOffline(true)
+  await page.reload()
+  await waitStatus(page)
+  const dialog = page.getByRole('dialog', { name: '役一覧' })
+  const snapshot = () => page.evaluate(() => ({
+    visible: ['home', 'challenge', 'game', 'accept-win', 'again'].filter(id => !document.getElementById(id).hidden),
+    tiles: [...document.querySelectorAll('#hand .tile, #discards .tile')].map(tile => tile.dataset.id),
+    round: ['remaining', 'challenge-goal', 'result', 'status', 'waits', 'wins', 'achievements']
+      .map(id => document.getElementById(id).textContent),
+    storage: Object.entries(localStorage).sort(),
+  }))
+  async function checkGuide(suit) {
+    const before = await snapshot()
+    await page.click('#open-yaku')
+    const images = await dialog.locator('.yaku-tiles img').evaluateAll(async images => {
+      await Promise.all(images.map(image => image.decode()))
+      return images.map(image => new URL(image.src).pathname)
+    })
+    assert.equal(images.length, 55)
+    assert.ok(images.every(path => path.startsWith(preview + 'assets/' + suit) || path.startsWith(preview + 'assets/ji7')))
+    await dialog.getByRole('button', { name: '閉じる' }).click()
+    assert.equal(await page.locator('#open-yaku:focus').count(), 1)
+    assert.deepEqual(await snapshot(), before)
+  }
+  await checkGuide('man')
+  for (const [label, suit] of [['筒子', 'pin'], ['索子', 'sou']]) {
+    await page.click('#open-settings')
+    await page.getByRole('radio', { name: label }).check()
+    await page.keyboard.press('Escape')
+    await checkGuide(suit)
+  }
+  await page.click('#play')
+  await page.click('#hand button.drawn')
+  await checkGuide('sou')
+  for (let index = 0; index < 4; index++) await page.click('#hand button.drawn')
+  assert.equal(await page.locator('#again').isVisible(), true)
+  await checkGuide('sou')
+  await page.click('#back')
+  await page.click('#open-challenge')
+  await checkGuide('sou')
+  await page.click('[data-goal="threeHan"]')
+  await checkGuide('sou')
+  await page.click('#hand button.drawn')
+  assert.equal(await page.locator('#accept-win').isVisible(), true)
+  await checkGuide('sou')
+  await page.click('#accept-win')
+  assert.equal(await page.locator('#again').isVisible(), true)
+  await checkGuide('sou')
+}))
+
 test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', () => fresh(async (context, page) => {
   const limits = [[5, 5], [10, 10], [15, 15], [20, 20], ['all', 36]]
   await useWalls(context, Array.from({ length: limits.length * 2 }, () => [0, 8, 20, 32, 4]))
@@ -1209,7 +1315,7 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
   assert.equal(await page.evaluate(() => window.explicitUpdates), 0)
 }))
 
-test('PR プレビューの更新を設定中と複数タブ利用中は延期し、単独のホームで適用する', t => fresh(async (context, page) => {
+test('PR プレビューの更新を設定中・役一覧閲覧中・複数タブ利用中は延期する', t => fresh(async (context, page) => {
   await page.goto(origin + preview)
   await waitStatus(page)
   await page.reload()
@@ -1237,9 +1343,11 @@ test('PR プレビューの更新を設定中と複数タブ利用中は延期�
   await page.click('#back')
   assert.ok(await other.locator('#game').isVisible())
   assert.equal(await page.locator('#offline-update').textContent(), '')
-  await page.click('#open-settings')
+  await page.click('#open-yaku')
   await other.close()
-  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456\nTEST · PR #12')
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
+  assert.equal(await page.locator('#yaku-guide').isVisible(), true)
+  assert.equal(await page.locator('#build-version span').first().textContent(), 'バージョン 0123456')
   const reloaded = page.waitForEvent('load')
   const start = performance.now()
   await page.keyboard.press('Escape')
