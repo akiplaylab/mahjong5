@@ -138,6 +138,19 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 .offline-status { display: flex; align-items: center; gap: 8px; margin: 0; }
 .offline-status svg { flex: none; }
+#offline-update:not(:empty) {
+  position: fixed;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 8px;
+  color: white;
+  background: #222;
+}
+#offline-update:empty { position: absolute; margin: 0; }
 #offline-retry { margin-top: 8px; }
 #preview-revision { margin: 16px 0 0; font-size: .75rem; color: #4e5952; text-align: center; }
 .stats {

@@ -14,7 +14,8 @@ const contentTypes = {
   png: 'image/png', ico: 'image/x-icon', webmanifest: 'application/manifest+json',
 }
 const ready = 'オフラインでも遊べます'
-let browser, server, origin, original, updated, previewFiles, productionFiles, failedAsset
+let browser, server, origin, original, updated, originalPreview, updatedPreview
+let previewFiles, productionFiles, failedAsset, holdAsset
 
 async function files(mode, publicDir) {
   const { output } = await build({ mode, publicDir, logLevel: 'error', build: { write: false } })
@@ -35,11 +36,15 @@ before(async () => {
   } finally {
     await rm(updatedPublic, { recursive: true, force: true })
   }
-  previewFiles = await files('pages-test')
-  server = createServer((request, response) => {
+  originalPreview = await files('pages-test')
+  process.env.VITE_TEST_SHA = 'fedcba9876543210'
+  updatedPreview = await files('pages-test')
+  process.env.VITE_TEST_SHA = '0123456789abcdef'
+  server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, origin)
     const base = pathname.startsWith(preview) ? preview : production
     const file = pathname.slice(base.length) || 'index.html'
+    if (holdAsset && file.startsWith('assets/sou9-')) await holdAsset
     if (failedAsset && file.startsWith('assets/sou9-')) {
       if (failedAsset === 'disconnect') return request.socket.destroy()
       response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'image/svg+xml' })
@@ -63,6 +68,7 @@ after(async () => {
 
 async function fresh(run) {
   productionFiles = original
+  previewFiles = originalPreview
   failedAsset = undefined
   const context = await browser.newContext({ reducedMotion: 'no-preference' })
   try {
@@ -1020,6 +1026,10 @@ test('更新中の切断で旧版を維持し、再取得した更新はプレ�
   assert.equal(await reopened.locator('#hand .tile').count(), 0)
   await reopened.close()
   await context.setOffline(false)
+  failedAsset = 'invalid'
+  assert.equal(await update(), 'redundant')
+  assert.deepEqual(await page.evaluate(() => caches.keys()), cachesBefore)
+  assert.equal(await manifestName(page), 'Mahjong5')
   failedAsset = undefined
   assert.equal(await update(), 'installed')
   assert.deepEqual(await page.locator('#hand [data-id]').evaluateAll(tiles => tiles.map(tile => tile.dataset.id)), tilesBefore)
@@ -1058,6 +1068,142 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 2)
   for (const base of [production, preview]) assert.ok(keys.some(key => key.startsWith(`mahjong5-offline:${origin}${base}:`)))
+}))
+
+test('本番の更新ダウンロード中もプレイでき、準備後はオフラインでもホームで一度だけ適用する', t => fresh(async (context, page) => {
+  const prepare = async () => {
+    await page.goto(origin + production)
+    await waitStatus(page)
+    await page.reload()
+  }
+  await context.addInitScript(() => {
+    window.explicitUpdates = 0
+    const update = ServiceWorkerRegistration.prototype.update
+    ServiceWorkerRegistration.prototype.update = function () {
+      window.explicitUpdates++
+      return update.call(this)
+    }
+  })
+  await prepare()
+  const start = performance.now()
+  await page.click('#play')
+  t.diagnostic(`通常時のホームからプレイ開始まで ${Math.round(performance.now() - start)} ms`)
+  await page.click('#back')
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    return window.explicitUpdates > 0 && !registration.installing && !registration.waiting
+  })
+  assert.equal(await page.locator('#offline-update').textContent(), '')
+  await context.setOffline(true)
+  await page.reload()
+  await waitStatus(page)
+  await page.click('#play')
+  await page.click('#back')
+  assert.equal(await page.evaluate(() => window.explicitUpdates), 0)
+  assert.equal(await page.locator('#offline-update').textContent(), '')
+
+  await context.setOffline(false)
+  await page.click('#play')
+  productionFiles = updated
+  const { promise, resolve } = Promise.withResolvers()
+  holdAsset = promise
+  try {
+    await page.click('#back')
+    await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).installing)
+    assert.equal(await page.locator('#offline-update').textContent(), '')
+    await page.click('#play', { timeout: 1500 })
+  } finally {
+    resolve()
+    holdAsset = undefined
+  }
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
+  assert.ok(await page.locator('#game').isVisible())
+  assert.equal(await page.locator('#offline-update').textContent(), '')
+  await context.setOffline(true)
+  let reloads = 0
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) reloads++ })
+  const applyStart = performance.now()
+  const reloaded = page.waitForEvent('load')
+  await page.click('#back')
+  await reloaded
+  await waitStatus(page)
+  t.diagnostic(`準備済みの更新をオフラインで適用してホーム表示まで ${Math.round(performance.now() - applyStart)} ms`)
+  assert.equal(await page.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name), 'Mahjong5 Updated')
+  await page.click('#play')
+  await page.click('#back')
+  assert.equal(reloads, 1)
+  assert.equal(await page.evaluate(() => window.explicitUpdates), 0)
+}))
+
+test('PR プレビューの更新を設定中と複数タブ利用中は延期し、単独のホームで適用する', t => fresh(async (context, page) => {
+  await page.goto(origin + preview)
+  await waitStatus(page)
+  await page.reload()
+  await waitStatus(page)
+  const other = await context.newPage()
+  await other.goto(origin + preview)
+  await other.click('#play')
+  await page.bringToFront()
+  await page.click('#play')
+  const { promise, resolve } = Promise.withResolvers()
+  holdAsset = promise
+  previewFiles = updatedPreview
+  try {
+    await page.click('#back')
+    await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).installing)
+    await page.click('#open-settings')
+  } finally {
+    resolve()
+    holdAsset = undefined
+  }
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
+  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · 0123456')
+  await page.keyboard.press('Escape')
+  await page.click('#play')
+  await page.click('#back')
+  assert.ok(await other.locator('#game').isVisible())
+  assert.equal(await page.locator('#offline-update').textContent(), '')
+  await page.click('#open-settings')
+  await other.close()
+  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · 0123456')
+  const reloaded = page.waitForEvent('load')
+  const start = performance.now()
+  await page.keyboard.press('Escape')
+  await reloaded
+  await waitStatus(page)
+  t.diagnostic(`PR プレビューで準備済みの更新を適用してホーム表示まで ${Math.round(performance.now() - start)} ms`)
+  await page.click('#open-settings')
+  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · fedcba9')
+}))
+
+test('適用要求に応答がなければ操作を再開し、次のホームで更新を適用できる', () => fresh(async (context, page) => {
+  await page.addInitScript(() => {
+    const send = ServiceWorker.prototype.postMessage
+    ServiceWorker.prototype.postMessage = function (message, ...args) {
+      if (message?.type === 'apply-update' && window.dropApply) return
+      return send.call(this, message, ...args)
+    }
+  })
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await page.addInitScript(() => { window.dropApply = true })
+  await page.reload()
+  await page.click('#play')
+  productionFiles = updated
+  await page.click('#back')
+  const status = page.locator('#offline-update')
+  await status.waitFor({ state: 'visible' })
+  assert.equal(await status.textContent(), '更新しています…')
+  assert.ok(await page.locator('main[inert]').count())
+  await status.waitFor({ state: 'hidden', timeout: 8000 })
+  await page.click('#play')
+  await page.evaluate(() => { window.dropApply = false })
+  const reloaded = page.waitForEvent('load')
+  await page.click('#back')
+  await reloaded
+  await waitStatus(page)
+  assert.equal(await page.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name), 'Mahjong5 Updated')
+  assert.equal(await page.locator('main[inert]').count(), 0)
 }))
 
 test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.env.WIN_SCREENSHOTS }, () => fresh(async (context, page) => {
