@@ -152,7 +152,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 #offline-update:empty { position: absolute; margin: 0; }
 #offline-retry { margin-top: 8px; }
-#preview-revision { margin: 16px 0 0; font-size: .75rem; color: #4e5952; text-align: center; }
+#build-version { margin: 16px 0 0; font-size: .75rem; color: #4e5952; text-align: center; }
 .stats {
   display: flex;
   flex-wrap: wrap;

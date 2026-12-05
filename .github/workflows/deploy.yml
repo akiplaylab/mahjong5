@@ -82,7 +82,12 @@ jobs:
           npm test
           npm run build:test
           grep -Fq 'name="robots" content="noindex"' dist/index.html
-          grep -Fq "TEST · PR #$VITE_TEST_PR · ${VITE_TEST_SHA:0:7}" dist/index.html
+          if grep -Fq 'id="build-version"' dist/index.html; then
+            grep -Fq "<p id=\"build-version\"><span>バージョン ${VITE_TEST_SHA:0:7}</span>" dist/index.html
+            grep -Fq ">TEST · PR #$VITE_TEST_PR</span>" dist/index.html
+          else
+            grep -Fq "<p id=\"preview-revision\">TEST · PR #$VITE_TEST_PR · ${VITE_TEST_SHA:0:7}</p>" dist/index.html
+          fi
           grep -Fq "/mahjong5/test/pr-$VITE_TEST_PR/assets/" dist/index.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -111,7 +116,11 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - env:
+          VITE_BUILD_SHA: ${{ needs.select.outputs.main_sha }}
+        run: |
+          npm run build
+          grep -Fq "<p id=\"build-version\"><span>バージョン ${VITE_BUILD_SHA:0:7}</span></p>" dist/index.html
       - if: needs.preview.result != 'skipped'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
