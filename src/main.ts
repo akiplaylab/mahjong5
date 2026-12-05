@@ -1,7 +1,7 @@
 import './style.css'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
-import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound } from './game'
+import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
 import type { ChallengeGoal, ChallengeSelection, DrawLimit, Group, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
 
@@ -39,6 +39,8 @@ const legend = document.querySelector<HTMLDivElement>('#legend')!
 const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
+const openYaku = document.querySelector<HTMLButtonElement>('#open-yaku')!
+const yakuDialog = document.querySelector<HTMLDialogElement>('#yaku-guide')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
 const drawLimitSelect = document.querySelector<HTMLSelectElement>('#draw-limit')!
 const numerals = '一二三四五六七八九'
@@ -129,6 +131,42 @@ function tileFace(rank: number, id?: number, interactive = false) {
 
 function renderHomeTiles() {
   homeTiles.replaceChildren(...[3, 4, 5, chunRank, chunRank].map(rank => tileFace(rank)))
+}
+
+function renderYakuGuide() {
+  const groups = document.querySelector('#yaku-groups')!
+  for (const han of [1, 2, 3, null]) {
+    const group = document.createElement('section')
+    const heading = document.createElement('h3')
+    heading.textContent = han === null ? '役満' : `${han} 翻`
+    group.append(heading)
+    for (const entry of yakuGuide.filter(entry => entry.han === han)) {
+      const item = document.createElement('article')
+      const name = document.createElement('h4')
+      name.textContent = entry.name
+      const tiles = document.createElement('div')
+      tiles.className = 'yaku-tiles'
+      tiles.setAttribute('role', 'group')
+      tiles.setAttribute('aria-label', '和了例')
+      const drawn = document.createElement('span')
+      drawn.className = 'yaku-drawn'
+      drawn.setAttribute('role', 'group')
+      drawn.setAttribute('aria-label', 'ツモ牌')
+      drawn.append(tileFace(entry.drawn))
+      tiles.append(...entry.hand.map(rank => tileFace(rank)), drawn)
+      const condition = document.createElement('p')
+      condition.textContent = entry.condition
+      item.append(name, tiles, condition)
+      if (entry.also.length) {
+        const also = document.createElement('p')
+        also.className = 'yaku-also'
+        also.textContent = entry.also.join('・') + 'も成立'
+        item.append(also)
+      }
+      group.append(item)
+    }
+    groups.append(group)
+  }
 }
 
 function renderHand(round: Round, newGroups: Group[]) {
@@ -473,14 +511,22 @@ function updateRoundSettings() {
   drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
 }
 
-openSettings.addEventListener('click', () => settings.showModal())
-settings.addEventListener('close', () => {
-  if (document.activeElement === document.body || settings.contains(document.activeElement)) {
-    openSettings.focus({ preventScroll: true })
-  }
-  offline?.resume()
-})
+for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]] as const) {
+  button.addEventListener('click', () => {
+    if (!settings.open && !yakuDialog.open) {
+      button.focus({ preventScroll: true })
+      dialog.showModal()
+    }
+  })
+  dialog.addEventListener('close', () => {
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
+      button.focus({ preventScroll: true })
+    }
+    offline?.resume()
+  })
+}
 renderHomeTiles()
+renderYakuGuide()
 renderStats()
 audio.bindPageEvents()
-const offline = prepareOffline(() => !home.hidden && !settings.open)
+const offline = prepareOffline(() => !home.hidden && !settings.open && !yakuDialog.open)

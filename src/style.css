@@ -55,8 +55,13 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   color: inherit;
   white-space: nowrap;
 }
-#open-settings, #back { display: grid; place-items: center; min-width: 44px; padding: 0; }
+#open-settings, #open-yaku, #back { display: grid; place-items: center; min-width: 44px; padding: 0; }
 .top-title { display: flex; align-items: center; gap: 8px; }
+.top-actions { display: flex; gap: 6px; }
+@media (max-width: 340px) {
+  .top, .top-title { gap: 4px; }
+  .top h1 { font-size: clamp(1.125rem, 7vw, 1.5rem); }
+}
 .home-tiles {
   display: flex;
   justify-content: center;
@@ -88,7 +93,54 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   border-radius: 8px;
   color: inherit;
 }
-#settings::backdrop { background: #222a2566; }
+#settings::backdrop, #yaku-guide::backdrop { background: #222a2566; }
+#yaku-guide {
+  width: min(480px, calc(100% - 24px));
+  max-height: min(760px, calc(100dvh - 24px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #cbd2cd;
+  border-radius: 8px;
+  color: inherit;
+}
+#yaku-guide[open] { display: flex; flex-direction: column; }
+html:has(#yaku-guide[open]) { overflow: hidden; }
+.yaku-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #cbd2cd;
+}
+.yaku-header h2 { font-size: 1.25rem; color: inherit; }
+#yaku-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 12px 16px 20px;
+}
+#yaku-scroll:focus-visible { outline: 2px solid #23704d; outline-offset: -2px; }
+#yaku-scroll p { margin: 0 0 6px; line-height: 1.5; }
+#yaku-groups h3 {
+  margin: 20px 0 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #e6f1e9;
+  color: #194c32;
+  font-size: 1rem;
+}
+#yaku-groups article { padding: 12px 0; border-bottom: 1px solid #dee4df; }
+#yaku-groups h4 { margin: 0; }
+.yaku-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 48px)) minmax(0, 60px);
+  gap: 4px;
+  margin: 7px 0;
+}
+.yaku-drawn { display: block; margin-inline-start: 12px; }
+.yaku-tiles .tile { display: block; width: 100%; }
+.yaku-also { font-size: .875rem; color: #4e5952; }
 #settings h2 { font-size: 1.125rem; }
 #settings form { display: flex; justify-content: flex-end; }
 .settings-field { min-inline-size: 0; margin: 16px 0; padding: 0; border: 0; }

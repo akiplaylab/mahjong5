@@ -2,7 +2,31 @@ import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
-import { acceptWin, meetsChallengeGoal, startChallenge } from '../src/game.ts'
+import { acceptWin, meetsChallengeGoal, startChallenge, yakuGuide } from '../src/game.ts'
+
+test('the yaku guide examples match every scored yaku and the total han', () => {
+  const expected = [
+    ['門前清自摸和', 1, 1], ['断么九', 1, 2], ['平和', 1, 2], ['中', 1, 7],
+    ['対々和', 2, 3], ['混全帯么九', 2, 6], ['混老頭', 2, 8],
+    ['純全帯么九', 3, 4], ['混一色', 3, 4], ['清老頭', null, null], ['天和', null, null],
+  ]
+  assert.deepEqual(yakuGuide.map(({ name, han }) => [name, han]), expected.map(([name, han]) => [name, han]))
+  for (const [index, { name, han, hand, drawn, also, firstDraw }] of yakuGuide.entries()) {
+    assert.equal(firstDraw, name === '天和')
+    const tiles = hand.map((rank, id) => ({ rank, id }))
+    const draw = { hand: tiles, drawn: { id: 4, rank: drawn } }
+    const win = findWin([...tiles, draw.drawn])
+    assert.ok(win, name)
+    const score = scoreWin(win, firstDraw, draw)
+    const names = new Set([name, ...also])
+    if (han !== null) names.add('門前清自摸和')
+    assert.deepEqual(new Set(score.yaku), names, name)
+    assert.equal(score.han, expected[index][2], name)
+  }
+  const pinfu = yakuGuide.find(entry => entry.name === '平和')
+  assert.deepEqual([...pinfu.hand, pinfu.drawn], [1, 1, 4, 5, 6])
+  assert.deepEqual(findWaits(pinfu.hand.map((rank, id) => ({ rank, id })), true), [3, 6])
+})
 
 function challengeRandom(...deals) {
   const samples = deals.flatMap(deal => {
