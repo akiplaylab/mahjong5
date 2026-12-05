@@ -25,6 +25,7 @@ async function files(mode, publicDir) {
 before(async () => {
   process.env.VITE_TEST_PR = '12'
   process.env.VITE_TEST_SHA = '0123456789abcdef'
+  process.env.VITE_BUILD_SHA = 'abcdef0123456789'
   original = await files('production')
   const updatedPublic = await mkdtemp(join(tmpdir(), 'mahjong5-public-'))
   try {
@@ -176,7 +177,7 @@ test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', 
   }
 }))
 
-test('375 × 630 で本番と PR の配置が一致し、設定の最下部にだけ PR の識別情報が出る', () => fresh(async (context, page) => {
+test('375 × 630 で本番と PR の配置が一致し、設定の最下部にバージョンが出る', () => fresh(async (context, page) => {
   const wall = [0, 1, 4, 8, 20, 2]
   await useWalls(context, [wall])
   await page.setViewportSize({ width: 375, height: 630 })
@@ -184,17 +185,18 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
   const positions = []
   for (const base of [production, preview]) {
     await page.goto(origin + base)
-    const stamp = page.locator('#preview-revision')
+    const stamp = page.locator('#build-version')
     const homePosition = await page.locator('.table').boundingBox()
     assert.equal(await stamp.isVisible(), false)
     await page.click('#open-settings')
+    assert.equal(await stamp.isVisible(), true)
+    assert.equal(await page.locator('#settings > :last-child').getAttribute('id'), 'build-version')
     if (base === preview) {
-      assert.equal(await stamp.isVisible(), true)
-      assert.equal(await stamp.textContent(), 'TEST · PR #12 · 0123456')
-      assert.equal(await page.locator('#settings > :last-child').getAttribute('id'), 'preview-revision')
+      assert.equal(await stamp.innerText(), 'バージョン 0123456\nTEST · PR #12')
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex')
     } else {
-      assert.equal(await stamp.count(), 0)
+      assert.equal(await stamp.innerText(), 'バージョン abcdef0')
+      assert.equal(await page.locator('meta[name="robots"]').count(), 0)
     }
     await page.keyboard.press('Escape')
     await page.click('#play')
@@ -207,14 +209,17 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
   assert.deepEqual(positions[0], positions[1])
 }))
 
-test('PR 番号なしのビルドは設定ダイアログにローカルビルドと表示する', async () => {
-  const pr = process.env.VITE_TEST_PR
-  delete process.env.VITE_TEST_PR
-  try {
-    const output = await files('pages-test')
-    assert.match(output.get('index.html'), /<dialog id="settings"[\s\S]*<p id="preview-revision">TEST · ローカルビルド<\/p>\s*<\/dialog>/)
-  } finally {
-    process.env.VITE_TEST_PR = pr
+test('SHA 未指定の本番・PR ビルドは設定ダイアログにローカルビルドと表示する', async () => {
+  for (const [mode, variable] of [['production', 'VITE_BUILD_SHA'], ['pages-test', 'VITE_TEST_SHA']]) {
+    const sha = process.env[variable]
+    delete process.env[variable]
+    try {
+      const output = await files(mode)
+      assert.match(output.get('index.html'), /<dialog id="settings"[\s\S]*<p id="build-version"><span>ローカルビルド<\/span>/)
+      if (mode === 'pages-test') assert.match(output.get('index.html'), />TEST · PR #12<\/span>/)
+    } finally {
+      process.env[variable] = sha
+    }
   }
 })
 
@@ -521,6 +526,10 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     page = await context.newPage()
     await page.goto(origin + base)
     await waitStatus(page)
+    await page.click('#open-settings')
+    assert.equal(await page.locator('#build-version').innerText(),
+      base === production ? 'バージョン abcdef0' : 'バージョン 0123456\nTEST · PR #12')
+    await page.keyboard.press('Escape')
 
     await page.evaluate(async paths => {
       await Promise.all(paths.map(async path => {
@@ -1157,7 +1166,7 @@ test('PR プレビューの更新を設定中と複数タブ利用中は延期�
     holdAsset = undefined
   }
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
-  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · 0123456')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456\nTEST · PR #12')
   await page.keyboard.press('Escape')
   await page.click('#play')
   await page.click('#back')
@@ -1165,7 +1174,7 @@ test('PR プレビューの更新を設定中と複数タブ利用中は延期�
   assert.equal(await page.locator('#offline-update').textContent(), '')
   await page.click('#open-settings')
   await other.close()
-  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · 0123456')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456\nTEST · PR #12')
   const reloaded = page.waitForEvent('load')
   const start = performance.now()
   await page.keyboard.press('Escape')
@@ -1173,7 +1182,7 @@ test('PR プレビューの更新を設定中と複数タブ利用中は延期�
   await waitStatus(page)
   t.diagnostic(`PR プレビューで準備済みの更新を適用してホーム表示まで ${Math.round(performance.now() - start)} ms`)
   await page.click('#open-settings')
-  assert.equal(await page.locator('#preview-revision').textContent(), 'TEST · PR #12 · fedcba9')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9\nTEST · PR #12')
 }))
 
 test('適用要求に応答がなければ操作を再開し、次のホームで更新を適用できる', () => fresh(async (context, page) => {
