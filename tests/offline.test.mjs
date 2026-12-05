@@ -338,7 +338,8 @@ test('和了カットインを読み取れる時間表示し、連続達成で�
   await draw.click()
   assert.equal(await cutIn.isHidden(), true)
   await page.click('#accept-win')
-  await checkCutIn('ツモ！', '1 翻', false)
+  await checkCutIn('ツモ！', '1 翻 ・ 目標未達成', false)
+  assert.equal(await particles.count(), 6)
   await page.click('#back')
   assert.equal(await cutIn.isHidden(), true)
   assert.equal(await particles.count(), 0)
@@ -805,6 +806,70 @@ const winCases = [
   { tiles: [8, 9, 10, 24, 25], yaku: '天和', stage: 'tenhou', title: '役満', width: 768, height: 1024, firstDraw: true },
   { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
 ]
+
+test('チャレンジ全目標の紙吹雪を固定牌で比較し、同じ跳満を通常・未達成・達成で表示する', () => fresh(async (context, page) => {
+  const wall = ({ tiles }) => [...tiles.slice(0, 4), 28, tiles[4]]
+  const haneman = wall(winCases[2])
+  const cases = [
+    [null, haneman, '6 翻', 20, 'normal'],
+    ['yakuman', haneman, '6 翻 ・ 目標未達成', 6, 'missed'],
+    ['haneman', haneman, '跳満 ・ 6 翻', 56, 'achieved'],
+    ['win', [0, 4, 8, 16, 20, 17], '1 翻', 28],
+    ['twoHan', [4, 8, 12, 16, 20, 17], '2 翻', 28],
+    ['threeHan', wall(winCases[0]), '満貫 ・ 4 翻', 36],
+    ['mangan', wall(winCases[0]), '満貫 ・ 4 翻', 44],
+    ['baiman', wall(winCases[4]), '倍満 ・ 8 翻', 68],
+    ['yakuman', wall(winCases[5]), '役満 ・ 清老頭', 84],
+    ['win', wall(winCases[5]), '役満 ・ 清老頭', 28],
+    ['yakuman', haneman, '6 翻 ・ 目標未達成', 0, 'reduced'],
+  ]
+  await useWalls(context, cases.map(([, tiles]) => tiles))
+  await page.goto(origin + preview)
+  const cutIn = page.locator('#win-cut-in')
+  const particles = page.locator('#win-particles span')
+  for (const [goal, , detail, count, variant] of cases) {
+    const desktop = variant === undefined || variant === 'reduced'
+    await page.setViewportSize(desktop ? { width: 1280, height: 800 } : { width: 375, height: 630 })
+    await page.emulateMedia({ reducedMotion: variant === 'reduced' ? 'reduce' : 'no-preference' })
+    if (goal) {
+      await page.click('#open-challenge')
+      await page.click(`button[data-goal="${goal}"]`)
+    } else {
+      await page.click('#play')
+    }
+    await page.locator('#hand button.drawn').click()
+    const missed = variant === 'missed' || variant === 'reduced'
+    if (missed) {
+      assert.ok(await cutIn.isHidden())
+      assert.equal(await particles.count(), 0)
+      await page.click('#accept-win')
+    }
+    assert.equal(await cutIn.getAttribute('data-achieved'), missed ? null : goal)
+    assert.equal(await cutIn.getAttribute('data-missed'), missed ? '' : null)
+    assert.equal(await page.locator('#win-cut-in-title').textContent(), goal && !missed ? 'チャレンジ達成！' : '跳満')
+    assert.equal(await page.locator('#win-cut-in-detail').textContent(), detail)
+    assert.equal(await particles.count(), count)
+    if (missed) {
+      assert.equal(await cutIn.evaluate(element => element.style.getPropertyValue('--cut-rays')), '0')
+      assert.equal(await cutIn.evaluate(element => element.style.getPropertyValue('--cut-glow')), '0.3')
+    }
+    await assertPlayFits(page, '#again')
+    if (process.env.CHALLENGE_SCREENSHOTS && variant && variant !== 'reduced') {
+      await cutIn.evaluate(element => {
+        for (const animation of element.getAnimations({ subtree: true })) {
+          animation.pause()
+          animation.currentTime = 710
+        }
+      })
+      await page.locator('.flight').waitFor({ state: 'detached' })
+      await page.screenshot({ path: join(process.env.CHALLENGE_SCREENSHOTS, `${variant}.png`) })
+    }
+    await page.click('#back')
+    assert.ok(await cutIn.isHidden())
+    assert.equal(await particles.count(), 0)
+    if (goal) await page.click('#back')
+  }
+}))
 
 test('和了区分・役満・音量エンベロープと動きを減らす設定を画面幅ごとに確認する', () => fresh(async (context, page) => {
   await useWalls(context, winCases.map(({ tiles, firstDraw }) =>

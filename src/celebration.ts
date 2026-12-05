@@ -1,7 +1,20 @@
-import type { WinResult } from './game'
+import type { ChallengeGoal, WinResult } from './game'
 
 export const winCutInDuration = 2500
-export const challengeConfettiColors = ['#ffce64', '#ff8bac', '#91dfba', '#80caff', '#e3b2ff', '#fff2b2']
+const confettiColors = ['#ffce64', '#ff8bac', '#91dfba', '#80caff', '#e3b2ff', '#fff2b2']
+const basicConfetti = { count: 28, spread: .84, duration: 760, waves: 1, colors: confettiColors }
+export const challengeConfetti = {
+  win: basicConfetti,
+  twoHan: basicConfetti,
+  threeHan: { ...basicConfetti, count: 36, spread: .93, duration: 850 },
+  mangan: { ...basicConfetti, count: 44, spread: 1, duration: 920, waves: 2 },
+  haneman: { ...basicConfetti, count: 56, spread: 1.05, duration: 1000, waves: 2 },
+  baiman: { ...basicConfetti, count: 68, spread: 1.10, duration: 1090, waves: 2 },
+  yakuman: {
+    count: 84, spread: 1.14, duration: 1220, waves: 3,
+    colors: ['#ffd066', '#fff2ad', '#ffad61', '#fff8e1', '#c4a2ff'],
+  },
+} satisfies Record<ChallengeGoal, typeof basicConfetti>
 
 type Stage = WinResult['celebration']
 type WinCue = 'win' | 'win1' | 'win2' | 'win3' | Exclude<Stage, number>

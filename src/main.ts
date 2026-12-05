@@ -1,5 +1,5 @@
 import './style.css'
-import { challengeConfettiColors, selectWinProfile, winCutInDuration } from './celebration'
+import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound } from './game'
 import type { ChallengeGoal, ChallengeSelection, DrawLimit, Group, LimitCelebration, Round } from './game'
@@ -158,33 +158,41 @@ function clearWinCutIn() {
   cutIn.hidden = true
   cutIn.removeAttribute('data-stage')
   cutIn.removeAttribute('data-achieved')
+  cutIn.removeAttribute('data-missed')
   particles.replaceChildren()
 }
 
-function addChallengeConfetti() {
-  const count = 28
+function addChallengeConfetti(goal: ChallengeGoal) {
+  const { count, spread, duration, waves, colors } = challengeConfetti[goal]
   for (let index = 0; index < count; index++) {
     const piece = document.createElement('span')
     const angle = (index + .5) * 2 * Math.PI / count
-    const distance = .62 + (index % 5) * .09
-    piece.style.backgroundColor = challengeConfettiColors[index % challengeConfettiColors.length]
+    const distance = spread * (.62 + (index % 5) * .09)
+    const direction = Math.cos(angle)
+    piece.style.backgroundColor = colors[index % colors.length]
+    piece.style.setProperty('--confetti-origin', `${Math.sign(direction) * (waves === 1 ? 0 : 16)}cqw`)
     piece.style.setProperty('--confetti-x', `${Math.cos(angle) * distance * 46}cqw`)
     piece.style.setProperty('--confetti-y', `${Math.sin(angle) * distance * 42}cqh`)
-    piece.style.setProperty('--confetti-spin', `${140 + (index % 7) * 43}deg`)
-    piece.style.setProperty('--confetti-duration', `${620 + (index % 5) * 45}ms`)
+    piece.style.setProperty('--confetti-spin', `${Math.sign(direction) * (140 + (index % 7) * 43)}deg`)
+    piece.style.setProperty('--confetti-duration', `${duration - (index % 5) * 35}ms`)
+    piece.style.setProperty('--confetti-delay', `${120 + (index % waves) * 160}ms`)
     particles.append(piece)
   }
 }
 
-function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number, achieved: boolean) {
+function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number, outcome?: ChallengeGoal | 'missed') {
   clearWinCutIn()
+  const achieved = outcome && outcome !== 'missed' ? outcome : undefined
+  const missed = outcome === 'missed'
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   const delay = reducedMotion ? 0 : (drawDelay + profile.visualDelay) * 1000
   cutIn.dataset.stage = String(profile.stage)
-  cutIn.toggleAttribute('data-achieved', achieved)
+  if (achieved) cutIn.dataset.achieved = achieved
+  cutIn.toggleAttribute('data-missed', missed)
   if (achieved) cutInTitle.replaceChildren('チャレンジ', document.createElement('wbr'), '達成！')
   else cutInTitle.textContent = title || 'ツモ！'
-  cutInDetail.textContent = achieved ? [title, detail].filter(Boolean).join(' ・ ') : detail
+  cutInDetail.textContent = achieved ? [title, detail].filter(Boolean).join(' ・ ')
+    : [detail, missed ? '目標未達成' : ''].filter(Boolean).join(' ・ ')
   cutIn.style.setProperty('--cut-delay', `${delay}ms`)
   cutIn.style.setProperty('--cut-duration', `${winCutInDuration}ms`)
   cutIn.style.setProperty('--effects-duration', `${profile.duration}ms`)
@@ -193,14 +201,15 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
   cutIn.style.setProperty('--cut-accent', profile.palette[1])
   cutIn.style.setProperty('--cut-light-left', profile.palette[2] ?? profile.palette[1])
   cutIn.style.setProperty('--cut-light-right', profile.palette.at(-1) ?? profile.palette[1])
-  cutIn.style.setProperty('--cut-glow', String(profile.glow))
-  cutIn.style.setProperty('--cut-rays', String(profile.rays))
-  if (!reducedMotion && achieved) addChallengeConfetti()
+  cutIn.style.setProperty('--cut-glow', String(missed ? Math.min(.3, profile.glow) : profile.glow))
+  cutIn.style.setProperty('--cut-rays', String(missed ? 0 : profile.rays))
+  if (!reducedMotion && achieved) addChallengeConfetti(achieved)
   if (!reducedMotion && !achieved) {
-    for (let index = 0; index < profile.count; index++) {
+    const count = missed ? 6 : profile.count
+    for (let index = 0; index < count; index++) {
       const star = document.createElement('span')
-      const angle = (index + .5) * 2 * Math.PI / profile.count
-      const distance = profile.spread * (.51 + (index % 5) * .105)
+      const angle = (index + .5) * 2 * Math.PI / count
+      const distance = (missed ? .55 : profile.spread) * (.51 + (index % 5) * .105)
       star.textContent = profile.symbols[index % profile.symbols.length]
       star.style.color = profile.palette[index % profile.palette.length]
       star.style.fontSize = `${.64 + (index % 4) * .18 + profile.glow * .5}rem`
@@ -260,13 +269,15 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   if (round.win) player.setAttribute('data-celebration', String(round.win.celebration))
   else player.removeAttribute('data-celebration')
   player.classList.toggle('won', round.phase === 'won')
+  player.classList.toggle('challenge-missed', Boolean(round.goal && win && !achieved))
   player.classList.toggle('tenpai', tenpai)
   legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   acceptButton.hidden = !round.winCandidate
   renderHand(round, newGroups)
   const profile = win ? selectWinProfile(win) : undefined
-  if (profile) showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay, achieved)
+  if (profile) showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay,
+    round.goal && (achieved ? round.goal : 'missed'))
 
   if (!soundOn) return
   if (drew && round.drawn) play(generation, 'draw', delay)
@@ -294,7 +305,7 @@ function clearRound() {
   waitTiles.replaceChildren()
   remaining.textContent = status.textContent = resultTitle.textContent = resultDetail.textContent = ''
   result.hidden = resultTitle.hidden = waits.hidden = legend.hidden = again.hidden = acceptButton.hidden = true
-  player.classList.remove('won', 'tenpai')
+  player.classList.remove('won', 'tenpai', 'challenge-missed')
   player.removeAttribute('data-celebration')
 }
 

@@ -262,6 +262,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   pointer-events: none;
   animation: win 900ms 280ms ease-out both;
 }
+.challenge-missed .hand::before { --win-peak: .09; }
 .win-cut-in {
   position: fixed;
   inset: 0;
@@ -327,7 +328,13 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 [data-achieved] .win-cut-in-text {
   font-size: clamp(2rem, 10vw, 4rem);
   background: #143525;
+  box-shadow: 0 0 0 1px #d2aa5e;
 }
+[data-achieved="yakuman"] .win-cut-in-text {
+  background: #332658;
+  box-shadow: 0 0 0 2px #ffdd87, 0 0 0 5px #8e73b8;
+}
+[data-missed] .win-particles span { --star-peak: .52; }
 [data-achieved] #win-cut-in-title {
   color: #fff1ac;
   word-break: keep-all;
@@ -347,15 +354,20 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   width: 6px;
   height: 10px;
   border-radius: 1px;
-  animation: challenge-confetti var(--confetti-duration) calc(var(--cut-delay) + 120ms) ease-out both;
+  animation: challenge-confetti var(--confetti-duration)
+    calc(var(--cut-delay) + var(--confetti-delay)) cubic-bezier(.16,.66,.33,1) both;
 }
 @keyframes challenge-confetti {
-  from { opacity: 0; transform: scale(.4); }
-  18% { opacity: 1; }
-  68% { opacity: 1; }
+  from { opacity: 0; transform: translateX(var(--confetti-origin)) scale(.4); }
+  16% { opacity: .9; }
+  54% {
+    opacity: .9;
+    transform: translate(calc(var(--confetti-x) * .87), calc(var(--confetti-y) - 5cqh))
+      rotate(calc(var(--confetti-spin) * .65));
+  }
   to {
     opacity: 0;
-    transform: translate(var(--confetti-x), var(--confetti-y)) rotate(var(--confetti-spin));
+    transform: translate(var(--confetti-x), calc(var(--confetti-y) + 12cqh)) rotate(var(--confetti-spin));
   }
 }
 @keyframes effects-fade {
@@ -379,7 +391,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 @keyframes cut-in-star {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
-  28%, 45% { opacity: .86; }
+  28%, 45% { opacity: var(--star-peak, .86); }
   45% {
     transform: translate(calc(-50% + var(--star-x) * .76), calc(-50% + var(--star-y) * .76))
       rotate(26deg) scale(.85);
@@ -467,7 +479,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   66% { transform: translateY(2px); }
 }
 @keyframes win {
-  44% { opacity: .22; transform: scale(.88); }
+  44% { opacity: var(--win-peak, .22); transform: scale(.88); }
   to { opacity: 0; transform: scale(1); }
 }
 @media (max-width: 520px) {
@@ -484,4 +496,4 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   .won .hand::before { animation-name: still-flash-win; }
 }
 @keyframes still-flash { 35% { box-shadow: 0 0 5px #b38a5480; } }
-@keyframes still-flash-win { 44% { opacity: .16; } }
+@keyframes still-flash-win { 44% { opacity: var(--win-peak, .16); } }
