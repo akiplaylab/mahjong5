@@ -67,11 +67,11 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve))
 })
 
-async function fresh(run) {
+async function fresh(run, options) {
   productionFiles = original
   previewFiles = originalPreview
   failedAsset = undefined
-  const context = await browser.newContext({ reducedMotion: 'no-preference' })
+  const context = await browser.newContext({ reducedMotion: 'no-preference', ...options })
   try {
     await run(context, await context.newPage())
   } finally {
@@ -143,6 +143,162 @@ async function assertPlayFits(page, action) {
   }, selectors), { outside: [], scroll: 0 })
   if (action) assert.ok(await page.locator(action).isVisible())
 }
+
+test('GA4 は公開版で確定した局だけを順番に計測する', () => fresh(async (context, page) => {
+  const measurementId = 'G-MOCK68'
+  process.env.VITE_GA_MEASUREMENT_ID = measurementId
+  let trackedProduction, trackedPreview, development
+  try {
+    trackedProduction = await files('production')
+    trackedPreview = await files('pages-test')
+    development = await files('development')
+  } finally {
+    delete process.env.VITE_GA_MEASUREMENT_ID
+  }
+  const deployed = 'https://akiplaylab.github.io'
+  let assets = trackedProduction
+  let base = production
+  let requests = 0
+  let blocked = false
+  let pendingTag
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'https://www.googletagmanager.com') {
+      requests++
+      assert.equal(url.searchParams.get('id'), measurementId)
+      if (blocked) return route.abort()
+      await pendingTag
+      return route.fulfill({ contentType: 'text/javascript', body: 'window.mockTagLoaded = true' })
+    }
+    const file = route.request().resourceType() === 'document' ? 'index.html' : url.pathname.slice(base.length)
+    const body = assets.get(file)
+    return route.fulfill({
+      status: body === undefined ? 404 : 200,
+      contentType: contentTypes[file.split('.').at(-1)] ?? 'text/plain',
+      body,
+    })
+  })
+  const candidate = [4, 8, 12, 16, 20, 24, 28, 32, 17]
+  await useWalls(context, [[0, 4, 8, 12, 13], candidate, candidate, candidate])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const events = () => page.evaluate(() => (window.dataLayer ?? [])
+    .filter(entry => entry[0] === 'event').map(entry => entry[1]))
+  await page.addInitScript(() => {
+    if (location.search !== '?offline') return
+    let online = false
+    Object.defineProperty(navigator, 'onLine', { get: () => online })
+    window.setMockOnline = value => {
+      online = value
+      dispatchEvent(new Event(value ? 'online' : 'offline'))
+    }
+  })
+  const setOnline = value => page.evaluate(value => window.setMockOnline(value), value)
+  await page.goto(deployed + production)
+  await page.waitForFunction(() => window.mockTagLoaded)
+  assert.deepEqual(await events(), ['page_view'])
+  assert.deepEqual(await page.evaluate(() => [...window.dataLayer.find(entry => entry[0] === 'config')]), [
+    'config', measurementId, {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      send_page_view: false,
+    },
+  ])
+  await page.click('#play')
+  assert.match(await page.locator('#status').textContent(), /ツモ/)
+  await page.click('#back')
+  await page.click('#open-challenge')
+  await page.click('#challenge-goals [data-goal="yakuman"]')
+  const reachCandidate = async () => {
+    for (const id of [20, 24, 28, 32]) await page.locator(`#hand button[data-id="${id}"]`).press('Enter')
+    assert.match(await page.locator('#status').textContent(), /和了可能/)
+  }
+  await reachCandidate()
+  assert.deepEqual(await events(), ['page_view', 'round_start', 'round_end', 'round_start'])
+  await page.locator('#hand button[data-id="17"]').press('Enter')
+  assert.match(await page.locator('#status').textContent(), /流局/)
+  await page.click('#again')
+  await reachCandidate()
+  await page.click('#accept-win')
+  await page.click('#again')
+  await reachCandidate()
+  await page.click('#back')
+  const expected = ['page_view', 'round_start', 'round_end', 'round_start', 'round_end',
+    'round_start', 'round_end', 'round_start']
+  assert.deepEqual(await events(), expected)
+
+  await context.setOffline(true)
+  await page.click('#challenge-goals [data-goal="yakuman"]')
+  await page.click('#back')
+  await context.setOffline(false)
+  assert.deepEqual(await events(), expected)
+  assert.equal(requests, 1)
+
+  for (const [url, bundle, prefix] of [
+    [origin + production, trackedProduction, production],
+    [deployed + preview, trackedPreview, preview],
+    [deployed + production, original, production],
+    [deployed + production, development, '/'],
+  ]) {
+    assets = bundle
+    base = prefix
+    await page.goto(url + '?offline')
+    await page.click('#play')
+    await setOnline(true)
+    await page.click('#back')
+    await page.click('#play')
+    assert.deepEqual(await events(), [], `unexpected events at ${url} (base ${prefix})`)
+    assert.equal(requests, 1, `unexpected tag request at ${url} (base ${prefix})`)
+  }
+
+  blocked = true
+  assets = trackedProduction
+  base = production
+  await page.goto(deployed + production + 'index.html')
+  await page.click('#play')
+  assert.equal(requests, 2)
+  assert.deepEqual(await events(), [])
+  assert.ok(await page.locator('#hand .tile').first().isVisible())
+  await context.setOffline(true)
+  await context.setOffline(false)
+  await page.click('#back')
+  await page.click('#play')
+  assert.equal(requests, 2)
+  assert.deepEqual(await events(), [])
+
+  blocked = false
+  const { promise, resolve } = Promise.withResolvers()
+  pendingTag = promise
+  try {
+    await page.goto(deployed + production + '?offline')
+    await page.click('#play')
+    assert.match(await page.locator('#status').textContent(), /ツモ/)
+    await page.click('#back')
+    assert.equal(requests, 2)
+    assert.deepEqual(await events(), [])
+    const tagRequested = page.waitForRequest('https://www.googletagmanager.com/**')
+    await setOnline(true)
+    await tagRequested
+    await page.click('#play')
+    await page.click('#back')
+    await setOnline(false)
+    await page.click('#play')
+    await page.click('#back')
+    await setOnline(true)
+    await page.click('#play')
+    for (const id of [20, 24, 28, 32]) await page.locator(`#hand button[data-id="${id}"]`).press('Enter')
+    assert.match(await page.locator('#status').textContent(), /ツモ/)
+  } finally {
+    resolve()
+  }
+  await page.waitForFunction(() => window.mockTagLoaded)
+  assert.deepEqual(await events(), ['page_view', 'round_start', 'round_end'])
+  await setOnline(false)
+  await setOnline(true)
+  await page.click('#again')
+  assert.deepEqual((await events()).slice(0, 4), ['page_view', 'round_start', 'round_end', 'round_start'])
+  assert.equal((await events()).filter(event => event === 'page_view').length, 1)
+  assert.equal(requests, 3)
+}, { serviceWorkers: 'block' }))
 
 test('役一覧を狭い画面から PC まで内部スクロールでき、設定とは同時に開かない', () => fresh(async (context, page) => {
   await page.goto(origin + production)

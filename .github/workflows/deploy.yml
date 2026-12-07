@@ -118,6 +118,7 @@ jobs:
       - run: npm test
       - env:
           VITE_BUILD_SHA: ${{ needs.select.outputs.main_sha }}
+          VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
         run: |
           npm run build
           grep -Fq "<p id=\"build-version\"><span>バージョン ${VITE_BUILD_SHA:0:7}</span></p>" dist/index.html
