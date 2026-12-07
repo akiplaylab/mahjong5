@@ -1,4 +1,4 @@
-import { AudioLifecycle } from '@akiplaylab/web-common'
+import { AudioLifecycle } from '@akiplaylab/web-common/audio'
 import type { selectWinProfile } from './celebration'
 
 type Cue = 'draw' | 'discard' | 'pair' | 'meld' | 'roundEnd'

@@ -1,4 +1,5 @@
 import './style.css'
+import { trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
@@ -267,7 +268,13 @@ function renderStats() {
   achievements.textContent = homeAchievements.textContent = String(totalAchievements)
 }
 
+let roundEnded = true
+
 function showRound(round: Round, previousGroups: Map<string, Group>, delay: number, generation: number, drew = true) {
+  if (!roundEnded && round.phase !== 'playing') {
+    roundEnded = true
+    trackRound('round_end')
+  }
   const isDraw = round.phase === 'draw'
   const waitRanks = isDraw ? findWaits(round.hand, round.includeChun) : []
   const tenpai = waitRanks.length > 0
@@ -351,6 +358,8 @@ function newRound() {
   clearRound()
   const generation = audio.begin('stop')
   round = selection ? startChallenge(selection, drawLimit) : startRound(undefined, drawLimit)
+  roundEnded = false
+  trackRound('round_start')
   updateRoundSettings()
   showRound(round, new Map(), 0, generation)
 }
