@@ -205,6 +205,16 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
 #offline-update:empty { position: absolute; margin: 0; }
 #offline-retry { margin-top: 8px; }
 #build-version { margin: 16px 0 0; font-size: .75rem; color: #4e5952; text-align: center; }
+#build-version > span:first-child { white-space: nowrap; }
+#build-version a {
+  display: inline-block;
+  padding-inline: 4px;
+  line-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+#build-version a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .stats {
   display: flex;
   flex-wrap: wrap;

@@ -454,10 +454,10 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
     assert.equal(await stamp.isVisible(), true)
     assert.equal(await page.locator('#settings > :last-child').getAttribute('id'), 'build-version')
     if (base === preview) {
-      assert.equal(await stamp.innerText(), 'バージョン 0123456\nTEST · PR #12')
+      assert.equal(await stamp.innerText(), 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex')
     } else {
-      assert.equal(await stamp.innerText(), 'バージョン abcdef0')
+      assert.equal(await stamp.innerText(), 'バージョン abcdef0 ｜ プライバシー')
       assert.equal(await page.locator('meta[name="robots"]').count(), 0)
     }
     await page.keyboard.press('Escape')
@@ -469,6 +469,40 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
     await assertPlayFits(page, '#again')
   }
   assert.deepEqual(positions[0], positions[1])
+}))
+
+test('PC と iPhone 12 mini 相当の画面でプライバシーリンクを操作できる', () => fresh(async (context, page) => {
+  const policyUrl = 'https://akiplaylab.github.io/privacy/'
+  await context.route(policyUrl, route => route.fulfill({ body: 'AkiPlayLab Privacy Policy' }))
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 630 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto(origin + production)
+    await page.click('#open-settings')
+    const settings = page.locator('#settings')
+    const version = page.locator('#build-version > span').first()
+    const link = settings.getByRole('link', { name: 'プライバシー' })
+    const linkBox = await link.boundingBox()
+    const versionBox = await version.boundingBox()
+    const settingsBox = await settings.boundingBox()
+    assert.ok(linkBox.width >= 44 && linkBox.height >= 44)
+    assert.ok(linkBox.x >= versionBox.x + versionBox.width)
+    assert.ok(versionBox.y >= linkBox.y && versionBox.y + versionBox.height <= linkBox.y + linkBox.height)
+    assert.ok(linkBox.x + linkBox.width <= settingsBox.x + settingsBox.width)
+
+    await link.focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    assert.equal(await link.evaluate(element => element.matches(':focus-visible')), true)
+    const popupPromise = page.waitForEvent('popup')
+    await page.keyboard.press('Enter')
+    const popup = await popupPromise
+    await popup.waitForURL(policyUrl)
+    await popup.close()
+    assert.equal(await settings.isVisible(), true)
+    await page.keyboard.press('Escape')
+    assert.equal(await settings.isVisible(), false)
+  }
 }))
 
 test('SHA 未指定の本番・PR ビルドは設定ダイアログにローカルビルドと表示する', async () => {
@@ -791,7 +825,7 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     await waitStatus(page)
     await page.click('#open-settings')
     assert.equal(await page.locator('#build-version').innerText(),
-      base === production ? 'バージョン abcdef0' : 'バージョン 0123456\nTEST · PR #12')
+      base === production ? 'バージョン abcdef0 ｜ プライバシー' : 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
     await page.keyboard.press('Escape')
 
     await page.evaluate(async paths => {
@@ -1493,7 +1527,7 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
     holdAsset = undefined
   }
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
-  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456\nTEST · PR #12')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
   await page.keyboard.press('Escape')
   await page.click('#play')
   await page.click('#back')
@@ -1511,7 +1545,7 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
   await waitStatus(page)
   t.diagnostic(`PR プレビューで準備済みの更新を適用してホーム表示まで ${Math.round(performance.now() - start)} ms`)
   await page.click('#open-settings')
-  assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9\nTEST · PR #12')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9 ｜ プライバシー\nTEST · PR #12')
 }))
 
 test('適用要求に応答がなければ操作を再開し、次のホームで更新を適用できる', () => fresh(async (context, page) => {

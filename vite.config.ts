@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
       name: 'build-version',
       transformIndexHtml: (html: string) => ({
         html: html.replace(/(<dialog id="settings"[\s\S]*?)(<\/dialog>)/,
-          `$1  <p id="build-version"><span>${version}</span>${previewLine}</p>\n  $2`),
+          `$1  <p id="build-version"><span>${version}</span> <span aria-hidden="true">｜</span> <a href="https://akiplaylab.github.io/privacy/" target="_blank" rel="noopener">プライバシー</a>${previewLine}</p>\n  $2`),
         tags: preview ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' as const }] : [],
       }),
     }],
