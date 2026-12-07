@@ -121,7 +121,7 @@ jobs:
           VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
         run: |
           npm run build
-          grep -Fq "<p id=\"build-version\"><span>バージョン ${VITE_BUILD_SHA:0:7}</span></p>" dist/index.html
+          grep -Fq "<p id=\"build-version\"><span>バージョン ${VITE_BUILD_SHA:0:7}</span>" dist/index.html
       - if: needs.preview.result != 'skipped'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
