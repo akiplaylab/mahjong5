@@ -8,11 +8,25 @@ const analytics = createAnalytics({
   measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID,
 })
 
-const initialized = analytics.initialize()
+let initialization: Promise<boolean> | undefined
+let connectionGeneration = 0
+
+function initialize() {
+  if (initialization || !navigator.onLine) return
+  initialization = analytics.initialize().then(ready => {
+    if (!ready && !navigator.onLine) initialization = undefined
+    return ready
+  })
+}
+
+window.addEventListener('offline', () => { connectionGeneration++ })
+window.addEventListener('online', initialize)
+initialize()
 
 export function trackRound(event: 'round_start' | 'round_end') {
-  if (navigator.onLine === false) return
-  void initialized.then(ready => {
-    if (ready) analytics.track(event)
+  if (!navigator.onLine) return
+  const generation = connectionGeneration
+  void initialization?.then(ready => {
+    if (ready && generation === connectionGeneration) analytics.track(event)
   })
 }
