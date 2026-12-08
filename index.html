@@ -56,8 +56,22 @@
     <div id="home">
       <div id="home-tiles" class="home-tiles" role="group" aria-label="和了形の例"></div>
       <div class="home-actions">
-        <button id="play" class="primary-button" type="button">遊ぶ</button>
-        <button id="open-challenge" class="primary-button" type="button">チャレンジ</button>
+        <button id="play" class="primary-button" type="button">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.75" stroke-linejoin="round">
+            <path d="m8 5 11 7-11 7Z"/>
+          </svg>
+          遊ぶ
+        </button>
+        <button id="open-challenge" class="primary-button" type="button">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="5"/>
+            <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+          チャレンジ
+        </button>
       </div>
       <div class="stats">
         <div><span>累計和了</span><strong id="home-wins"></strong></div>
