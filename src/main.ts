@@ -294,8 +294,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderStats()
   challengeGoal.hidden = challengeStat.hidden = !round.goal
-  challengeGoal.textContent = round.goal === 'win' ? '和了せよ！'
-    : round.goal ? `${challengeGoals[round.goal]}を狙え！` : ''
+  challengeGoal.textContent = round.goal ? `${challengeGoals[round.goal]}を狙え！` : ''
   status.textContent = win ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}`
     : round.winCandidate ? `和了可能 ・ ${round.winCandidate.han} 翻` : ''
   const title = win?.han === null ? '役満'

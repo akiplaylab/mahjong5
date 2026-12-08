@@ -74,7 +74,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-inline: var(--table-padding); }
 .challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .challenge-goals .primary-button { padding-inline: 8px; }
-.challenge-goals .primary-button:first-child { grid-column: 1 / -1; }
+.challenge-goals [data-goal="yakuman"] { grid-column: 1 / -1; }
 #home .stats { justify-content: center; padding-bottom: var(--table-padding); }
 #challenge { padding: var(--table-padding); }
 #challenge h2 { color: inherit; font-size: 1.25rem; }
@@ -527,6 +527,18 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   font-weight: 750;
 }
 .primary-button:hover { background: #194c32; }
+#open-challenge, .challenge-goals .primary-button {
+  background: var(--goal-background, #236342);
+  border-color: var(--goal-background, #236342);
+}
+#open-challenge, .challenge-goals [data-goal="twoHan"] { --goal-background: #315a91; }
+.challenge-goals [data-goal="threeHan"] { --goal-background: #237d7c; }
+.challenge-goals [data-goal="mangan"] { --goal-background: #a45b23; }
+.challenge-goals [data-goal="haneman"] { --goal-background: #a33d48; }
+.challenge-goals [data-goal="baiman"] { --goal-background: #714795; }
+.challenge-goals [data-goal="yakuman"] { --goal-background: #dfba61; color: #49360d; }
+#open-challenge:hover, .challenge-goals .primary-button:hover { box-shadow: inset 0 0 0 100px #0001; }
+#open-challenge:active, .challenge-goals .primary-button:active { box-shadow: inset 0 0 0 100px #0002; }
 .player .primary-button { grid-row: 4; justify-self: center; margin: 0; }
 .flight { position: fixed; z-index: 5; pointer-events: none; transform-origin: top left; }
 @keyframes arrive {
