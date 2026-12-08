@@ -61,21 +61,25 @@ test('checks each challenge threshold and yakuman', () => {
   }
 })
 
-test('keeps every selected goal while rejecting tenhou, including a double yakuman', () => {
-  const deal = [4, 8, 12, 16, 20, 17]
-  const tenhou = [4, 8, 12, 16, 17]
-  const doubleYakuman = [0, 1, 2, 32, 33]
-  for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
-    const round = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(tenhou, doubleYakuman, deal))
-    assert.equal(round.goal, goal)
-    assert.equal(round.drawn.id, 20)
-    assert.equal(round.wall[0].id, 17)
-    assert.equal(round.phase, 'playing')
+test('accepts opening yakuman for every goal with the same single shuffle as normal play', () => {
+  for (const [tiles, yaku] of [
+    [[4, 8, 12, 16, 17], ['天和']],
+    [[0, 1, 2, 32, 33], ['天和', '清老頭']],
+  ]) {
+    const normal = startRound(makeWall(challengeRandom(tiles)), 5)
+    assert.equal(normal.phase, 'won')
+    assert.deepEqual(normal.win.yaku, yaku)
+    for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
+      const round = startChallenge(goal, 5, challengeRandom(tiles))
+      assert.deepEqual(round, { ...normal, goal })
+      assert.equal(round.win.han, null)
+      assert.equal(round.winCandidate, undefined)
+    }
   }
 })
 
 test('can accept a low-scoring win once, or discard and clear the candidate on the next draw', () => {
-  const round = startChallenge({ goal: 'mangan', wallMode: 'random' }, 5,
+  const round = startChallenge('mangan', 5,
     challengeRandom([4, 8, 12, 16, 20, 17, 24]))
   const candidate = discard(round, 20)
   assert.equal(candidate.phase, 'playing')
@@ -93,7 +97,7 @@ test('can accept a low-scoring win once, or discard and clear the candidate on t
 })
 
 test('allows either choice on the final draw and automatically confirms a qualifying win', () => {
-  let round = startChallenge({ goal: 'yakuman', wallMode: 'random' }, 5,
+  let round = startChallenge('yakuman', 5,
     challengeRandom([4, 8, 12, 16, 20, 24, 28, 32, 17]))
   for (const id of [20, 24, 28, 32]) round = discard(round, id)
   assert.equal(round.remainingDraws, 0)
@@ -109,7 +113,7 @@ test('allows either choice on the final draw and automatically confirms a qualif
     ['mangan', [0, 1, 4, 8, 20, 2], 5],
     ['yakuman', [0, 1, 2, 32, 20, 33], null],
   ]) {
-    const opening = startChallenge({ goal, wallMode: 'random' }, 5, challengeRandom(deal))
+    const opening = startChallenge(goal, 5, challengeRandom(deal))
     const won = discard(opening, 20)
     assert.equal(won.phase, 'won')
     assert.equal(won.win.han, han)
