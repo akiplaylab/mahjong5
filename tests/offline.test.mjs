@@ -1169,7 +1169,7 @@ test('チャレンジ全目標の紙吹雪を固定牌で比較し、同じ跳�
     } else {
       await page.click('#play')
     }
-    await page.locator('#hand button.drawn').click()
+    await page.locator('#hand button.drawn').press('Enter')
     const missed = variant === 'missed' || variant === 'reduced'
     if (missed) {
       assert.ok(await cutIn.isHidden())
