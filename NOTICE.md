@@ -6,7 +6,7 @@
 - Copyright (c) 1994-1999, Arphic Technology Co., Ltd.
 - ライセンス: Arphic Public License (Arphic-1999)
 - 参照: https://packages.debian.org/trixie/fonts/fonts-arphic-bkai00mp
-- ライセンス原文: 同梱 `ARPHICPL.TXT`（使用したフォントの name table の license description からそのまま抽出したもの）。
+- ライセンス原文: 同梱の [ARPHICPL.TXT](ARPHICPL.TXT)（使用したフォントの name table の license description からそのまま抽出したもの）。
 - 変更: 2026-12-02 にグリフを SVG パスへ変換、中心揃え、拡大縮小、同色の輪郭追加（v2 では太さ・文字間隔・字牌の拡大率を調整）、配色と共通牌枠の追加。各 SVG の desc にも明記。
 - 対象: man1–9.svg、ji1–5.svg、ji7.svg の 15 種。
 - フォントファイルは同梱しない。SVG は外部フォント不要。上記の公開パッケージから元フォントを入手できる。
@@ -40,3 +40,5 @@
 - アプリアイコンは [Issue #74 の承認デザイン仕様](https://github.com/akiplaylab/mahjong5/issues/74)に基づき、`assets/icon.svg` に白背景と五筒をベクター図形で作成しています。この原本から Apple Touch Icon、PWA 用の通常・maskable PNG、SVG・ICO favicon を生成しています。
 
 上記の画像は、ゲーム内の牌 SVG 34 点とは別素材です。牌 SVG に関する CC0-1.0 と Arphic Public License の適用範囲は、上記の各牌の項に記載のとおりです。
+
+本番・PR プレビューでは、この通知と両ライセンス原文をゲームと同じディレクトリに同梱します。
