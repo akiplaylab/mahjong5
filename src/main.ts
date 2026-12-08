@@ -3,7 +3,7 @@ import { trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
-import type { ChallengeGoal, ChallengeSelection, DrawLimit, Group, LimitCelebration, Round } from './game'
+import type { ChallengeGoal, DrawLimit, Group, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -80,7 +80,7 @@ let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
   : drawLimits.find(limit => String(limit) === savedDrawLimit) ?? defaultDrawLimit
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round | undefined
-let selection: ChallengeSelection | undefined
+let selectedGoal: ChallengeGoal | undefined
 let cutInCleanup: number | undefined
 const discardFlights = new Map<Animation, () => void>()
 
@@ -357,7 +357,7 @@ function clearRound() {
 function newRound() {
   clearRound()
   const generation = audio.begin('stop')
-  round = selection ? startChallenge(selection, drawLimit) : startRound(undefined, drawLimit)
+  round = selectedGoal ? startChallenge(selectedGoal, drawLimit) : startRound(undefined, drawLimit)
   roundEnded = false
   trackRound('round_start')
   updateRoundSettings()
@@ -442,18 +442,18 @@ for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, st
   button.className = 'primary-button'
   button.textContent = label
   button.addEventListener('click', () => {
-    selection = { wallMode: 'random', goal }
+    selectedGoal = goal
     enterGame()
   })
   goalButtons.append(button)
 }
 
 backButton.addEventListener('click', () => {
-  const goal = selection?.goal
+  const goal = selectedGoal
   const fromGoalSelection = !challenge.hidden
   audio.cancel('stop')
   clearRound()
-  selection = undefined
+  selectedGoal = undefined
   if (goal) {
     showChallenge(goal)
     return

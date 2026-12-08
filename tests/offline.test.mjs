@@ -586,6 +586,42 @@ test('チャレンジをオフラインで開始・再プレイし、確定し�
   assert.equal(await page.locator('#home-achievements').textContent(), '1')
 }))
 
+for (const [viewport, goal, particles] of [
+  [{ width: 1280, height: 800 }, 'win', 28],
+  [{ width: 375, height: 630 }, 'yakuman', 84],
+]) {
+  test(`初回ツモで達成し、同じ目標を再プレイできる（${viewport.width}px）`, () => fresh(async (context, page) => {
+    await useWalls(context, [[4, 8, 12, 16, 17], [0, 1, 2, 32, 33]])
+    await page.goto(origin + production)
+    await page.click('#open-challenge')
+    const selected = page.locator(`button[data-goal="${goal}"]`)
+    await selected.click()
+    const goalLabel = await page.locator('#challenge-goal').textContent()
+
+    for (const [index, yaku] of ['天和', '天和 ・ 清老頭'].entries()) {
+      const count = String(index + 1)
+      assert.equal(await page.locator('#challenge-goal').textContent(), goalLabel)
+      assert.match(await page.locator('#result').textContent(), new RegExp(`${yaku}.*チャレンジ達成！`))
+      assert.equal(await page.locator('#win-cut-in').getAttribute('data-achieved'), goal)
+      assert.equal(await page.locator('#win-cut-in-title').textContent(), 'チャレンジ達成！')
+      assert.equal(await page.locator('#win-cut-in-detail').textContent(), `役満 ・ ${yaku}`)
+      assert.equal(await page.locator('#win-particles span').count(), particles)
+      assert.equal(await page.locator('#wins').textContent(), count)
+      assert.equal(await page.locator('#achievements').textContent(), count)
+      await assertPlayFits(page, '#again')
+      await page.waitForFunction(count => window.tones.filter(pitch => Math.abs(pitch - 783.99) < .01).length >= count, index + 1)
+      if (index === 0) await page.click('#again')
+    }
+
+    await page.click('#back')
+    assert.equal(await selected.evaluate(button => button === document.activeElement), true)
+    await page.click('#back')
+    await page.reload()
+    assert.equal(await page.locator('#home-wins').textContent(), '2')
+    assert.equal(await page.locator('#home-achievements').textContent(), '2')
+  }, { viewport }))
+}
+
 test('和了カットインを読み取れる時間表示し、連続達成でも前局の演出を残さない', () => fresh(async (context, page) => {
   const oneHan = [0, 4, 8, 16, 20, 17]
   const mangan = [0, 1, 4, 8, 20, 2]
@@ -1133,7 +1169,7 @@ test('チャレンジ全目標の紙吹雪を固定牌で比較し、同じ跳�
     } else {
       await page.click('#play')
     }
-    await page.locator('#hand button.drawn').click()
+    await page.locator('#hand button.drawn').press('Enter')
     const missed = variant === 'missed' || variant === 'reduced'
     if (missed) {
       assert.ok(await cutIn.isHidden())

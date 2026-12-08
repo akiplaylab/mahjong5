@@ -30,11 +30,6 @@ export const challengeGoals = {
   mangan: '満貫以上', haneman: '跳満以上', baiman: '倍満以上', yakuman: '役満',
 } as const
 export type ChallengeGoal = keyof typeof challengeGoals
-export type ChallengeSelection = {
-  wallMode: 'random'
-  goal: ChallengeGoal
-}
-
 const challengeThresholds = { twoHan: 2, threeHan: 3, mangan: 4, haneman: 6, baiman: 8 }
 
 export function meetsChallengeGoal(goal: ChallengeGoal, win: Pick<WinResult, 'han'>) {
@@ -94,7 +89,7 @@ export const yakuGuide = [
   yakuExample('junchan', [1, 3, 9, 9], 2, '1 または 9 を含む順子と、1 または 9 の雀頭を作る。'),
   yakuExample('honitsu', [4, 6, chunRank, chunRank], 5, '数牌と中の両方を使う。'),
   yakuExample('chinroutou', [1, 1, 9, 9], 1, '1・9 の数牌だけで構成する。'),
-  yakuExample('tenhou', [1, 3, 5, 5], 2, '通常プレイの最初のツモで和了する。チャレンジでは対象外。'),
+  yakuExample('tenhou', [1, 3, 5, 5], 2, '最初のツモで和了する。'),
 ]
 const numberRanks = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 const ranksWithChun = [...numberRanks, chunRank]
@@ -253,15 +248,8 @@ export function startRound(wall = makeWall(), drawLimit: DrawLimit = defaultDraw
   return deal(wall, drawLimit)
 }
 
-function makeChallengeWall(random: () => number) {
-  let wall: Tile[]
-  do { wall = makeWall(random) } while (findWin(wall.slice(0, 5)))
-  return wall
-}
-
-const challengeWallGenerators = { random: makeChallengeWall }
-export function startChallenge(selection: ChallengeSelection, drawLimit: DrawLimit = defaultDrawLimit, random = Math.random) {
-  return deal(challengeWallGenerators[selection.wallMode](random), drawLimit, selection.goal)
+export function startChallenge(goal: ChallengeGoal, drawLimit: DrawLimit = defaultDrawLimit, random = Math.random) {
+  return deal(makeWall(random), drawLimit, goal)
 }
 
 export function acceptWin(round: Round): Round {
