@@ -70,14 +70,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 .home-tiles .tile { width: min(16%, 72px); }
 .home-tiles .tile:nth-child(4) { margin-inline-start: clamp(4px, 2vw, 16px); }
-.home-actions .primary-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: min(200px, 100%);
-}
-.home-actions svg { flex-shrink: 0; }
+#home .primary-button { min-width: min(200px, 100%); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-inline: var(--table-padding); }
 .challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .challenge-goals .primary-button { padding-inline: 8px; }
