@@ -62,9 +62,18 @@
 
 ## 共有画像とアプリアイコン
 
-[Issue #23 の承認済み画像](https://github.com/akiplaylab/mahjong5/issues/23#issuecomment-7354534558)を使用しています。画像ごとの出典と派生関係は [NOTICE.md](NOTICE.md) に記載しています。
+画像ごとの出典と派生関係は [NOTICE.md](NOTICE.md) に記載しています。
 
-ホーム画面用アイコンの編集原本は [assets/icon.svg](assets/icon.svg) です。背景と五筒の画像レイヤーを個別に編集でき、通常版は 180・192・512 px で書き出しています。maskable 版では五筒を中心基準で 82% に縮小し、背景を全面に敷いています。favicon の ICO は SVG の 16・32 px 版を収録しています。
+アプリアイコンの編集原本は [assets/icon.svg](assets/icon.svg) です。通常版は 180・192・512 px、maskable 版は 512 px で生成します。maskable 版では五筒を中心基準で 86% に縮小し、図柄全体を中央の直径 80% の円内に収めています。favicon の SVG は原本と同一で、ICO は 16・32 px 版を収録しています。
+
+原本を編集したら、次のコマンドで `public/` の派生素材を再生成します。
+
+```sh
+npx playwright install chromium
+node build/generate-icons.mjs
+```
+
+インストール済みの Edge を使う場合は、環境変数 `PLAYWRIGHT_CHANNEL=msedge` を指定して生成できます。
 
 ## オフラインで遊ぶ
 
