@@ -26,7 +26,7 @@ export type WinResult = Win & {
   celebration: ReturnType<typeof classifyCelebration> | 'chinroutou' | 'tenhou'
 }
 export const challengeGoals = {
-  win: '和了', twoHan: '2 翻以上', threeHan: '3 翻以上',
+  win: '1 翻以上', twoHan: '2 翻以上', threeHan: '3 翻以上',
   mangan: '満貫以上', haneman: '跳満以上', baiman: '倍満以上', yakuman: '役満',
 } as const
 export type ChallengeGoal = keyof typeof challengeGoals
