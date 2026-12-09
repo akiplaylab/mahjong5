@@ -2,7 +2,7 @@ import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
-import { acceptWin, meetsChallengeGoal, startChallenge, yakuGuide } from '../src/game.ts'
+import { acceptWin, eightTileYakuGuide, meetsChallengeGoal, startChallenge, yakuGuide } from '../src/game.ts'
 
 test('the yaku guide examples match every scored yaku and the total han', () => {
   const expected = [
@@ -196,7 +196,7 @@ test('scores pinfu from the actual winning tile and all legal wait interpretatio
       assert.deepEqual(result.yaku, ['門前清自摸和', ...yaku])
       assert.equal(result.han, han)
       assert.equal(result.celebration, han >= 4 ? 'mangan' : han)
-      if (yaku.includes('平和')) assert.ok(result.meld.tiles.includes(drawn))
+      if (yaku.includes('平和')) assert.ok(result.melds[0].tiles.includes(drawn))
     }
   }
 })
@@ -253,7 +253,7 @@ test('deals four sorted tiles and draws the next tile, then moves only the selec
 test('detects sequences and triplets, trying other pairs when the first candidate fails', () => {
   const sequence = findWin(tiles([4, 2, 4, 2, 2]))
   assert.deepEqual(sequence.pair.tiles.map(tile => tile.rank), [4, 4])
-  assert.deepEqual(sequence.meld.tiles.map(tile => tile.rank), [2, 2, 2])
+  assert.deepEqual(sequence.melds[0].tiles.map(tile => tile.rank), [2, 2, 2])
   assert.ok(findWin(tiles([9, 1, 9, 1, 9])))
   assert.ok(findWin(tiles([4, 2, 4, 1, 3])))
   assert.equal(findWin(tiles([1, 1, 2, 4, 5])), undefined)
@@ -430,4 +430,79 @@ test('recognizes overlapping groups and keeps their keys stable across equivalen
   assert.deepEqual([...first.keys()].sort(), ['meld:1,2,3', 'meld:2,3,4', 'pair:3,3'])
   const replaced = tiles([1, 2, 3, 3, 4]).map(tile => ({ ...tile, id: tile.id + 10 }))
   assert.deepEqual([...completedGroups(replaced).keys()], [...first.keys()])
+})
+test('eight-tile rounds deal seven and exhaust the configured draws including the automatic draw', () => {
+  const wall = makeWall(() => 0)
+  const openingIds = [0, 1, 2, 3, 12, 13, 14]
+  const ordered = [...openingIds, ...wall.map(tile => tile.id).filter(id => !openingIds.includes(id))]
+    .map(id => wall.find(tile => tile.id === id))
+  for (const [limit, draws] of [[undefined, 10], [5, 5], [10, 10], ['all', 33]]) {
+    let round = startRound(ordered, limit, 8)
+    assert.deepEqual(round.hand, ordered.slice(0, 7))
+    for (let i = 0; i < draws; i++) {
+      assert.equal(round.phase, 'playing')
+      assert.equal(round.remainingDraws, draws - i - 1)
+      assert.equal(round.drawn, ordered[7 + i])
+      round = discard(round, round.drawn.id)
+    }
+    assert.equal(round.phase, 'draw')
+    assert.equal(round.drawn, undefined)
+    assert.equal(round.hand.length, 7)
+    assert.deepEqual(round.discards, ordered.slice(7, 7 + draws))
+    assert.equal(round.wall.length, 33 - draws)
+  }
+})
+
+test('eight tiles win on the opening draw or automatically after discarding into a winning draw', () => {
+  const opening = [1, 1, 2, 3, 4, 5, 6]
+  const round = startRound(tiles([...opening, 7]), 5, 8)
+  assert.deepEqual(round.win.yaku, ['天和'])
+  assert.equal(round.win.melds.length, 2)
+  const playing = startRound(tiles([...opening.slice(0, 6), 9, 6, 7]), 5, 8)
+  const won = discard(playing, playing.hand.at(-1).id)
+  assert.equal(won.phase, 'won')
+  assert.deepEqual(won.win.yaku, ['門前清自摸和', '平和'])
+  assert.deepEqual(won.discards.map(tile => tile.rank), [9])
+  const draw = startRound(tiles([...opening, 9]), 'all', 8)
+  const ended = discard(draw, draw.drawn.id)
+  assert.equal(ended.phase, 'draw')
+  assert.deepEqual(findWaits(ended.hand, true, 8), [1, 4, 7])
+  assert.ok(findWin(tiles([1, 1, 1, 1, 1, 2, 3, 4]), 8))
+  assert.ok(!findWaits(tiles([1, 1, 1, 1, 2, 3, 4]), true, 8).includes(1))
+})
+
+test('eight-tile examples match their yaku and show legal hands', () => {
+  for (const { name, han, hand, drawn, also, firstDraw } of eightTileYakuGuide) {
+    const all = tiles([...hand, drawn])
+    for (const rank of new Set([...hand, drawn])) {
+      assert.ok(all.filter(tile => tile.rank === rank).length <= 4, name)
+    }
+    const draw = { hand: all.slice(0, -1), drawn: all.at(-1) }
+    const win = findWin(all, 8)
+    assert.ok(win, name)
+    const score = scoreWin(win, firstDraw, draw)
+    assert.equal(score.han === null, han === null, name)
+    assert.deepEqual(new Set(score.yaku), new Set(han === null ? [name] : ['門前清自摸和', name, ...also]), name)
+  }
+})
+
+test('eight-tile scoring picks the best partition and only uses its actual winning wait', () => {
+  const score = (ranks, drawn) => {
+    const hand = tiles(ranks)
+    const tile = { id: hand.length, rank: drawn }
+    const win = findWin([...hand, tile], 8)
+    assert.ok(win)
+    return scoreWin(win, false, { hand, drawn: tile })
+  }
+  const ambiguous = score([1, 2, 2, 3, 3, 4, 4], 1)
+  assert.equal(ambiguous.pair.tiles[0].rank, 4)
+  assert.equal(ambiguous.han, 3)
+  assert.deepEqual(ambiguous.yaku, ['門前清自摸和', '平和', '一盃口'])
+  assert.deepEqual([...classifyWinningWaits(tiles([1, 2, 2, 3, 3, 4, 4]), { id: 7, rank: 1 }, 8).keys()].sort(),
+    ['ryanmen', 'tanki'])
+  assert.deepEqual(score([1, 1, 2, 2, 2, 4, 5], 6).yaku, ['門前清自摸和'])
+  assert.deepEqual(score([1, 1, 2, 3, 4, 6, 7], 5).yaku, ['門前清自摸和', '平和'])
+  assert.deepEqual(score([1, 2, 4, 5, 6, 9, 9], 3).yaku, ['門前清自摸和'])
+  assert.deepEqual(score([1, 2, 4, 5, 6, chunRank, chunRank], 3).yaku, ['門前清自摸和', '混一色'])
+  assert.deepEqual(score([2, 3, 4, 5, 7, 8, 8], 6).yaku, ['門前清自摸和', '断么九'])
 })

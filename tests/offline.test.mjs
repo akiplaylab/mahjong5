@@ -1033,6 +1033,88 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
   }
 }))
 
+test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回を遊び比べてから 5 枚に戻せる', () => fresh(async (context, page) => {
+  const hand = [0, 1, 4, 8, 12, 16, 20]
+  const wall = [...hand, 32, 28, 36, 33, 29, 37, 34, 30, 38, 35]
+  await useWalls(context, [wall, wall, [...hand, 24], [4, 8, 12, 36, 37]])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(origin + preview)
+  await waitStatus(page)
+  await page.evaluate(() => {
+    const prefix = 'mahjong5.test.pr-12.'
+    localStorage.setItem(prefix + 'drawLimit', '32')
+    localStorage.setItem(prefix + 'wins', '19')
+    localStorage.setItem(prefix + 'challengeAchievements', '7')
+  })
+  await page.reload()
+  await waitStatus(page)
+  await context.setOffline(true)
+  const modes = page.locator('#hand-size')
+  const limit = page.locator('#draw-limit')
+  const drawn = page.locator('#hand button.drawn')
+  assert.equal(await modes.inputValue(), '5')
+  await modes.selectOption('8')
+  assert.ok(await page.locator('#open-challenge').isHidden())
+  await page.click('#open-yaku')
+  assert.ok(await page.getByRole('heading', { name: '一盃口' }).isVisible())
+  assert.equal(await page.locator('#yaku-groups article').first().locator('.tile').count(), 8)
+  await page.keyboard.press('Escape')
+
+  await page.click('#play')
+  assert.equal(await page.locator('#remaining').textContent(), '9')
+  assert.equal(await page.locator('#hand button').count(), 8)
+  for (const [width, height] of [[1280, 800], [768, 1024], [375, 812]]) {
+    await page.setViewportSize({ width, height })
+    const boxes = await page.locator('#hand button').evaluateAll(tiles => tiles.map(tile => {
+      const { left, right, top, bottom } = tile.getBoundingClientRect()
+      return { left, right, top, bottom }
+    }))
+    assert.ok(boxes.every(({ left, right, top, bottom }, index) =>
+      left >= (boxes[index - 1]?.right ?? 0) && right <= width && top >= 0 && bottom <= height))
+    assert.ok(boxes[7].left - boxes[6].right > boxes[1].left - boxes[0].right)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  for (let i = 0; i < 10; i++) await drawn.click()
+  assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
+  assert.equal(await page.locator('#discards .tile').count(), 10)
+  assert.deepEqual(await page.locator('#wait-tiles .tile').evaluateAll(tiles => tiles.map(tile => tile.dataset.rank)),
+    ['1', '4', '7'])
+  const again = await page.locator('#again').boundingBox()
+  assert.ok(again && again.y >= 0 && again.y + again.height <= 812)
+  await page.click('#back')
+  await page.click('#open-settings')
+  assert.equal(await limit.inputValue(), '10')
+  await limit.selectOption('5')
+  await page.keyboard.press('Escape')
+  await page.click('#play')
+  assert.equal(await page.locator('#remaining').textContent(), '4')
+  for (let i = 0; i < 5; i++) await drawn.click()
+  await page.click('#again')
+  assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+  assert.equal(await page.locator('#hand .win-meld').count(), 6)
+  assert.equal(await page.locator('#hand .win-pair').count(), 2)
+  assert.equal(await page.locator('#result-detail').textContent(), '天和')
+  await page.click('#back')
+  await modes.selectOption('5')
+  assert.equal(await page.locator('#home-wins').textContent(), '19')
+  assert.equal(await page.locator('#home-achievements').textContent(), '7')
+  await page.click('#open-yaku')
+  assert.equal(await page.getByRole('heading', { name: '一盃口' }).count(), 0)
+  await page.keyboard.press('Escape')
+  await page.click('#open-challenge')
+  assert.equal(await page.locator('#challenge-draw-limit').textContent(), '最後まで')
+  await page.click('#back')
+  await page.click('#play')
+  assert.equal(await page.locator('#hand .tile').count(), 5)
+  await page.click('#back')
+  assert.equal(await page.locator('#home-wins').textContent(), '20')
+  await page.reload()
+  await modes.selectOption('8')
+  await page.click('#open-settings')
+  assert.equal(await limit.inputValue(), '5')
+}))
+
 test('新規プロファイルでオフラインの40枚対局を開始し、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
   const first = [4, 8, 16, 36, 37]
   const wall = [...first, ...Array.from({ length: 40 }, (_, id) => id)

@@ -2,8 +2,8 @@ import './style.css'
 import { trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
-import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
-import type { ChallengeGoal, DrawLimit, Group, LimitCelebration, Round } from './game'
+import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimits, discard, drawLimits, eightTileYakuGuide, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
+import type { ChallengeGoal, DrawLimit, Group, HandSize, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
@@ -13,6 +13,9 @@ const wins = document.querySelector('#wins')!
 const homeWins = document.querySelector('#home-wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
+const homeStats = document.querySelector<HTMLElement>('#home-stats')!
+const winStat = document.querySelector<HTMLElement>('#win-stat')!
+const handSizeSelect = document.querySelector<HTMLSelectElement>('#hand-size')!
 const challenge = document.querySelector<HTMLElement>('#challenge')!
 const goalButtons = document.querySelector<HTMLElement>('#challenge-goals')!
 const challengeDrawLimit = document.querySelector('#challenge-draw-limit')!
@@ -75,9 +78,14 @@ let totalWins = readCount('wins')
 let totalAchievements = readCount('challengeAchievements')
 let soundOn = read('sound') !== 'off'
 const { lifecycle: audio, play, playWin } = createAudio(() => soundOn)
-const savedDrawLimit = read('drawLimit')
-let drawLimit: DrawLimit = savedDrawLimit === '32' ? 'all'
-  : drawLimits.find(limit => String(limit) === savedDrawLimit) ?? defaultDrawLimit
+const drawLimitKeys = { 5: 'drawLimit', 8: 'drawLimit8' } as const
+function readDrawLimit(size: HandSize): DrawLimit {
+  const saved = read(drawLimitKeys[size])
+  return size === 5 && saved === '32' ? 'all'
+    : drawLimits.find(limit => String(limit) === saved) ?? defaultDrawLimits[size]
+}
+const modeDrawLimits = { 5: readDrawLimit(5), 8: readDrawLimit(8) }
+let handSize: HandSize = 5
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round | undefined
 let selectedGoal: ChallengeGoal | undefined
@@ -131,17 +139,21 @@ function tileFace(rank: number, id?: number, interactive = false) {
 }
 
 function renderHomeTiles() {
-  homeTiles.replaceChildren(...[3, 4, 5, chunRank, chunRank].map(rank => tileFace(rank)))
+  const ranks = handSize === 8 ? [3, 4, 5, 6, 7, 8, chunRank, chunRank] : [3, 4, 5, chunRank, chunRank]
+  homeTiles.replaceChildren(...ranks.map(rank => tileFace(rank)))
 }
 
 function renderYakuGuide() {
   const groups = document.querySelector('#yaku-groups')!
+  const guide = handSize === 8 ? eightTileYakuGuide : yakuGuide
+  groups.classList.toggle('eight-tiles', handSize === 8)
+  groups.replaceChildren()
   for (const han of [1, 2, 3, null]) {
     const group = document.createElement('section')
     const heading = document.createElement('h3')
     heading.textContent = han === null ? '役満' : `${han} 翻`
     group.append(heading)
-    for (const entry of yakuGuide.filter(entry => entry.han === han)) {
+    for (const entry of guide.filter(entry => entry.han === han)) {
       const item = document.createElement('article')
       const name = document.createElement('h4')
       name.textContent = entry.name
@@ -178,7 +190,7 @@ function renderHand(round: Round, newGroups: Group[]) {
     for (const tile of group.tiles) members.add(tile.id)
   }
   hand.classList.toggle('flash-both', newPairs.size > 0 && newMelds.size > 0)
-  const meldIds = new Set(round.win?.meld.tiles.map(tile => tile.id))
+  const meldIds = new Set(round.win?.melds.flatMap(meld => meld.tiles.map(tile => tile.id)))
   const pairIds = new Set(round.win?.pair.tiles.map(tile => tile.id))
   hand.replaceChildren(...held(round).map(tile => {
     const face = tileFace(tile.rank, tile.id, round.phase === 'playing')
@@ -276,14 +288,14 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
     trackRound('round_end')
   }
   const isDraw = round.phase === 'draw'
-  const waitRanks = isDraw ? findWaits(round.hand, round.includeChun) : []
+  const waitRanks = isDraw ? findWaits(round.hand, round.includeChun, handSize) : []
   const tenpai = waitRanks.length > 0
   const newGroups = isDraw || !drew ? [] : [...completedGroups(held(round))]
     .filter(([key]) => !previousGroups.has(key)).map(([, group]) => group)
 
   const win = round.win
   const achieved = Boolean(round.goal && win && meetsChallengeGoal(round.goal, win))
-  if (win) {
+  if (win && handSize === 5) {
     totalWins++
     save('wins', String(totalWins))
   }
@@ -356,7 +368,8 @@ function clearRound() {
 function newRound() {
   clearRound()
   const generation = audio.begin('stop')
-  round = selectedGoal ? startChallenge(selectedGoal, drawLimit) : startRound(undefined, drawLimit)
+  const drawLimit = modeDrawLimits[handSize]
+  round = selectedGoal ? startChallenge(selectedGoal, drawLimit) : startRound(undefined, drawLimit, handSize)
   roundEnded = false
   trackRound('round_start')
   updateRoundSettings()
@@ -432,7 +445,9 @@ function showChallenge(goal?: ChallengeGoal) {
   target?.focus({ preventScroll: true })
 }
 
-challengeButton.addEventListener('click', () => showChallenge())
+challengeButton.addEventListener('click', () => {
+  if (handSize === 5) showChallenge()
+})
 
 for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, string][]) {
   const button = document.createElement('button')
@@ -441,6 +456,7 @@ for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, st
   button.className = 'primary-button'
   button.textContent = label
   button.addEventListener('click', () => {
+    if (handSize !== 5) return
     selectedGoal = goal
     enterGame()
   })
@@ -482,14 +498,30 @@ again.addEventListener('click', () => {
 for (const limit of drawLimits) {
   drawLimitSelect.add(new Option(limit === 'all' ? '最後まで' : `${limit} 回`, String(limit)))
 }
-drawLimitSelect.value = String(drawLimit)
-challengeDrawLimit.textContent = drawLimitSelect.selectedOptions[0].text
+function renderDrawLimit() {
+  drawLimitSelect.value = String(modeDrawLimits[handSize])
+  if (handSize === 5) challengeDrawLimit.textContent = drawLimitSelect.selectedOptions[0].text
+}
+
+handSizeSelect.value = String(handSize)
+handSizeSelect.addEventListener('change', () => {
+  if (home.hidden) return
+  handSize = handSizeSelect.value === '8' ? 8 : 5
+  const eight = handSize === 8
+  challengeButton.hidden = homeStats.hidden = winStat.hidden = eight
+  hand.classList.toggle('eight-tiles', eight)
+  homeTiles.classList.toggle('eight-tiles', eight)
+  renderHomeTiles()
+  renderDrawLimit()
+  renderYakuGuide()
+})
+renderDrawLimit()
 drawLimitSelect.addEventListener('change', () => {
   const selected = drawLimits.find(limit => String(limit) === drawLimitSelect.value)
   if (round || selected === undefined) return
-  drawLimit = selected
-  challengeDrawLimit.textContent = drawLimitSelect.selectedOptions[0].text
-  save('drawLimit', String(drawLimit))
+  modeDrawLimits[handSize] = selected
+  renderDrawLimit()
+  save(drawLimitKeys[handSize], String(selected))
 })
 renderSetting('tile-suit', tileSuits, tileSuit, suit => {
   const label = document.createDocumentFragment()

@@ -70,6 +70,9 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
 }
 .home-tiles .tile { width: min(16%, 72px); }
 .home-tiles .tile:nth-child(4) { margin-inline-start: clamp(4px, 2vw, 16px); }
+.home-tiles.eight-tiles .tile { width: min(10.5%, 60px); }
+.home-tiles.eight-tiles .tile:nth-child(7) { margin-inline-start: clamp(4px, 2vw, 16px); }
+.hand-size-choice { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
 #home .primary-button { min-width: min(200px, 100%); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-inline: var(--table-padding); }
 .challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -139,6 +142,8 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   margin: 7px 0;
 }
 .yaku-drawn { display: block; margin-inline-start: 12px; }
+.eight-tiles .yaku-tiles { grid-template-columns: repeat(7, minmax(0, 42px)) minmax(0, 50px); }
+.eight-tiles .yaku-drawn { margin-inline-start: 8px; }
 .yaku-tiles .tile { display: block; width: 100%; }
 .yaku-also { font-size: .875rem; color: #4e5952; }
 #settings h2 { font-size: 1.125rem; }
@@ -304,6 +309,9 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   .hand button:hover { translate: 0 -5px; filter: brightness(1.09); }
 }
 .hand .drawn { margin-inline-start: clamp(4px, 1.5vw, 13px); }
+.hand.eight-tiles { gap: clamp(2px, .65vw, 6px); }
+.hand.eight-tiles .tile { width: min(calc((100% - 7 * clamp(2px, .65vw, 6px) - 8px) / 8), 72px); }
+.hand.eight-tiles .drawn { margin-inline-start: 8px; }
 .hand .tile {
   animation: var(--arrival, none), var(--pair, none), var(--meld, none);
 }
