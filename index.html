@@ -55,11 +55,18 @@
 
     <div id="home">
       <div id="home-tiles" class="home-tiles" role="group" aria-label="和了形の例"></div>
+      <div class="hand-size-choice">
+        <label for="hand-size">手牌の枚数</label>
+        <select id="hand-size" class="settings-button">
+          <option value="5">5 枚</option>
+          <option value="8">8 枚（試作）</option>
+        </select>
+      </div>
       <div class="home-actions">
         <button id="play" class="primary-button" type="button">遊ぶ</button>
         <button id="open-challenge" class="primary-button" type="button">チャレンジ</button>
       </div>
-      <div class="stats">
+      <div class="stats" id="home-stats">
         <div><span>累計和了</span><strong id="home-wins"></strong></div>
         <div><span>累計チャレンジ達成</span><strong id="home-achievements"></strong></div>
       </div>
@@ -75,7 +82,7 @@
     <div id="game" hidden>
       <div class="stats">
         <div><span>残りツモ</span><strong id="remaining"></strong></div>
-        <div><span>累計和了</span><strong id="wins"></strong></div>
+        <div id="win-stat"><span>累計和了</span><strong id="wins"></strong></div>
         <div id="challenge-stat" hidden><span>累計チャレンジ達成</span><strong id="achievements"></strong></div>
       </div>
       <p id="challenge-goal" hidden></p>
