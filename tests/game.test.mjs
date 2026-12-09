@@ -436,7 +436,7 @@ test('eight-tile rounds deal seven and exhaust the configured draws including th
   const openingIds = [0, 1, 2, 3, 12, 13, 14]
   const ordered = [...openingIds, ...wall.map(tile => tile.id).filter(id => !openingIds.includes(id))]
     .map(id => wall.find(tile => tile.id === id))
-  for (const [limit, draws] of [[undefined, 10], [5, 5], [10, 10], ['all', 33]]) {
+  for (const [limit, draws] of [[undefined, 5], [5, 5], [10, 10], ['all', 33]]) {
     let round = startRound(ordered, limit, 8)
     assert.deepEqual(round.hand, ordered.slice(0, 7))
     for (let i = 0; i < draws; i++) {

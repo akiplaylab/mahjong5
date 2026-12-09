@@ -51,7 +51,7 @@ export type Round = {
 }
 
 export const defaultDrawLimit = 5
-export const defaultDrawLimits = { 5: defaultDrawLimit, 8: 10 } as const
+export const defaultDrawLimits = { 5: defaultDrawLimit, 8: defaultDrawLimit } as const
 export const drawLimits = [5, 10, 15, 20, 'all'] as const
 export type DrawLimit = typeof drawLimits[number]
 export const chunRank = 37
