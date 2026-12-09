@@ -317,6 +317,7 @@ test('役一覧を狭い画面から PC まで内部スクロールでき、設�
     assert.equal(await close.evaluate(button => button === document.activeElement), true)
     assert.deepEqual(await dialog.locator('h3').allTextContents(), ['1 翻', '2 翻', '3 翻', '役満'])
     assert.equal(await dialog.locator('article').count(), 11)
+    assert.ok(await scroll.evaluate(region => region.scrollWidth === region.clientWidth))
     await page.locator('#open-settings').evaluate(button => button.click())
     assert.equal(await page.locator('#settings').isHidden(), true)
     if (width === 375) {
@@ -349,6 +350,32 @@ test('役一覧を狭い画面から PC まで内部スクロールでき、設�
   assert.equal(await dialog.isHidden(), true)
 }))
 
+async function checkGroupedYaku(dialog, handSize) {
+  const expected = handSize === 8
+    ? { 中: [[0, 3], [0, 2], [3, 0]], 一盃口: [[3, 0], [3, 0], [0, 2]], 対々和: [[3, 0], [3, 0], [0, 2]] }
+    : { 中: [[0, 2], [3, 0]], 対々和: [[3, 0], [0, 2]] }
+  const article = name => dialog.locator('article').filter({
+    has: dialog.page().getByRole('heading', { name, exact: true }),
+  })
+  for (const [name, groups] of Object.entries(expected)) {
+    const entry = article(name)
+    const tiles = entry.locator('.yaku-tile-group')
+    assert.deepEqual(await tiles.evaluateAll(nodes => nodes.map(node => [
+      node.querySelectorAll('img').length, node.querySelectorAll('.yaku-tile-back').length,
+    ])), groups)
+    assert.equal(await entry.getByRole('img', { name: '裏向きの牌' }).count(),
+      groups.reduce((count, [, backs]) => count + backs, 0))
+    assert.equal(await entry.locator('.yaku-drawn, .yaku-also').count(), 0)
+  }
+  for (const name of ['平和', '門前清自摸和', '天和']) {
+    assert.equal(await article(name).getByRole('group', { name: 'ツモ牌' }).locator('img').count(), 1)
+  }
+  assert.equal(await article('混老頭').locator('.yaku-also').count(), 1)
+  assert.equal(await dialog.locator('.yaku-tile-back').first().evaluate(tile =>
+    getComputedStyle(tile, '::before').backgroundColor), 'rgb(223, 179, 77)')
+  assert.ok(await dialog.locator('#yaku-scroll').evaluate(region => region.scrollWidth === region.clientWidth))
+}
+
 test('PR プレビューの役一覧はオフラインで牌種と対局状態を維持する', () => fresh(async (context, page) => {
   await useWalls(context, [[0, 4, 8, 12, 16, 20, 24, 28, 32], [4, 8, 12, 16, 20, 17]])
   await page.setViewportSize({ width: 375, height: 630 })
@@ -367,26 +394,43 @@ test('PR プレビューの役一覧はオフラインで牌種と対局状態�
       .map(id => document.getElementById(id).textContent),
     storage: Object.entries(localStorage).sort(),
   }))
-  async function checkGuide(suit) {
+  async function checkGuide(suit, handSize = 5) {
     const before = await snapshot()
     await page.click('#open-yaku')
     const images = await dialog.locator('.yaku-tiles img').evaluateAll(async images => {
       await Promise.all(images.map(image => image.decode()))
       return images.map(image => new URL(image.src).pathname)
     })
-    assert.equal(images.length, 55)
+    assert.equal(images.length, handSize === 8 ? 79 : 51)
+    assert.equal(await dialog.locator('.yaku-tile-back').count(), handSize === 8 ? 9 : 4)
     assert.ok(images.every(path => path.startsWith(preview + 'assets/' + suit) || path.startsWith(preview + 'assets/ji7')))
     await dialog.getByRole('button', { name: '閉じる' }).click()
     assert.equal(await page.locator('#open-yaku:focus').count(), 1)
     assert.deepEqual(await snapshot(), before)
   }
   await checkGuide('man')
+  await page.click('#open-yaku')
+  await checkGroupedYaku(dialog, 5)
+  await page.keyboard.press('Escape')
+  await page.locator('#hand-size').selectOption('8')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.click('#open-yaku')
+  await checkGroupedYaku(dialog, 8)
+  for (const [width, height] of [[768, 900], [1280, 900]]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(await dialog.locator('#yaku-scroll').evaluate(region => region.scrollWidth === region.clientWidth))
+  }
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 375, height: 630 })
+  await checkGuide('man', 8)
   for (const [label, suit] of [['筒子', 'pin'], ['索子', 'sou']]) {
     await page.click('#open-settings')
     await page.getByRole('radio', { name: label }).check()
     await page.keyboard.press('Escape')
-    await checkGuide(suit)
+    await checkGuide(suit, 8)
   }
+  await page.locator('#hand-size').selectOption('5')
+  await checkGuide('sou')
   await page.click('#play')
   await page.click('#hand button.drawn')
   await checkGuide('sou')

@@ -143,6 +143,14 @@ function renderHomeTiles() {
   homeTiles.replaceChildren(...ranks.map(rank => tileFace(rank)))
 }
 
+function yakuTileBack() {
+  const tile = document.createElement('span')
+  tile.className = 'tile yaku-tile-back'
+  tile.setAttribute('role', 'img')
+  tile.setAttribute('aria-label', '裏向きの牌')
+  return tile
+}
+
 function renderYakuGuide() {
   const groups = document.querySelector('#yaku-groups')!
   const guide = handSize === 8 ? eightTileYakuGuide : yakuGuide
@@ -161,16 +169,27 @@ function renderYakuGuide() {
       tiles.className = 'yaku-tiles'
       tiles.setAttribute('role', 'group')
       tiles.setAttribute('aria-label', '和了例')
-      const drawn = document.createElement('span')
-      drawn.className = 'yaku-drawn'
-      drawn.setAttribute('role', 'group')
-      drawn.setAttribute('aria-label', 'ツモ牌')
-      drawn.append(tileFace(entry.drawn))
-      tiles.append(...entry.hand.map(rank => tileFace(rank)), drawn)
+      if (entry.displayGroups) {
+        tiles.classList.add('yaku-tiles-grouped')
+        for (const ranks of entry.displayGroups) {
+          const tileGroup = document.createElement('span')
+          tileGroup.className = 'yaku-tile-group'
+          tileGroup.style.gridColumn = `span ${ranks.length}`
+          tileGroup.append(...ranks.map(rank => rank === null ? yakuTileBack() : tileFace(rank)))
+          tiles.append(tileGroup)
+        }
+      } else {
+        const drawn = document.createElement('span')
+        drawn.className = 'yaku-drawn'
+        drawn.setAttribute('role', 'group')
+        drawn.setAttribute('aria-label', 'ツモ牌')
+        drawn.append(tileFace(entry.drawn))
+        tiles.append(...entry.hand.map(rank => tileFace(rank)), drawn)
+      }
       const condition = document.createElement('p')
       condition.textContent = entry.condition
       item.append(name, tiles, condition)
-      if (entry.also.length) {
+      if (entry.also.length && !entry.displayGroups?.some(ranks => ranks.includes(null))) {
         const also = document.createElement('p')
         also.className = 'yaku-also'
         also.textContent = entry.also.join('・') + 'も成立'

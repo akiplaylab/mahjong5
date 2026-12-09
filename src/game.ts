@@ -76,17 +76,20 @@ function yakuExample(
   drawn: number,
   condition: string,
   also: (keyof typeof yakuValues)[] = [],
+  displayGroups?: (number | null)[][],
 ) {
   const [name, han] = yakuValues[key]
-  return { name, han, hand, drawn, condition, also: also.map(key => yakuValues[key][0]), firstDraw: key === 'tenhou' }
+  return { name, han, hand, drawn, condition, also: also.map(key => yakuValues[key][0]), firstDraw: key === 'tenhou', displayGroups }
 }
 
 export const yakuGuide = [
   yakuExample('tsumo', [1, 3, 5, 5], 2, 'ツモで和了する。'),
   yakuExample('tanyao', [3, 5, 7, 7], 4, '2〜8 の数牌だけで構成する。'),
   yakuExample('pinfu', [1, 1, 4, 5], 6, '数牌の雀頭と順子を作り、両面待ちで和了する。この例は 3・6 待ち。'),
-  yakuExample('chun', [5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['toitoi', 'honitsu']),
-  yakuExample('toitoi', [2, 2, 9, 9], 2, '刻子と雀頭で構成する。'),
+  yakuExample('chun', [5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['toitoi', 'honitsu'],
+    [[null, null], [chunRank, chunRank, chunRank]]),
+  yakuExample('toitoi', [2, 2, 9, 9], 2, '刻子と雀頭で構成する。', [],
+    [[2, 2, 2], [null, null]]),
   yakuExample('chanta', [1, 3, chunRank, chunRank], 2, '1 または 9 を含む順子と中の雀頭を作る。', ['honitsu']),
   yakuExample('honroutou', [1, 1, chunRank, chunRank], 1, '1・9・中だけで構成し、中を含む。', ['toitoi', 'honitsu']),
   yakuExample('junchan', [1, 3, 9, 9], 2, '1 または 9 を含む順子と、1 または 9 の雀頭を作る。'),
@@ -98,9 +101,12 @@ export const eightTileYakuGuide = [
   yakuExample('tsumo', [1, 3, 5, 5, 6, 7, 8], 2, 'ツモで和了する。'),
   yakuExample('tanyao', [2, 3, 4, 5, 7, 8, 8], 6, '2〜8 の数牌だけで構成する。'),
   yakuExample('pinfu', [1, 1, 2, 3, 4, 5, 6], 7, '両面子が順子で、雀頭は数牌。この例では 5・6 に 7 をツモり、両面待ちを完成させる。'),
-  yakuExample('iipeikou', [2, 2, 3, 3, 4, 6, 6], 4, '同じ順子を 2 組作る。', ['tanyao', 'pinfu']),
-  yakuExample('chun', [2, 3, 4, 5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['honitsu']),
-  yakuExample('toitoi', [2, 2, 2, 5, 5, 9, 9], 9, '両面子を刻子にする。'),
+  yakuExample('iipeikou', [2, 2, 3, 3, 4, 6, 6], 4, '同じ順子を 2 組作る。', ['tanyao', 'pinfu'],
+    [[2, 3, 4], [2, 3, 4], [null, null]]),
+  yakuExample('chun', [2, 3, 4, 5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['honitsu'],
+    [[null, null, null], [null, null], [chunRank, chunRank, chunRank]]),
+  yakuExample('toitoi', [2, 2, 2, 5, 5, 9, 9], 9, '両面子を刻子にする。', [],
+    [[2, 2, 2], [9, 9, 9], [null, null]]),
   yakuExample('chanta', [1, 3, 9, 9, 9, chunRank, chunRank], 2, '各面子と雀頭に 1・9・中のいずれかがあり、順子と中を含む。', ['honitsu']),
   yakuExample('honroutou', [1, 1, 1, 9, 9, chunRank, chunRank], chunRank, '1・9・中だけで構成し、中を含む。', ['chun', 'toitoi', 'honitsu']),
   yakuExample('junchan', [1, 3, 9, 9, 9, 1, 1], 2, '各面子と雀頭に 1 または 9 があり、順子を含む。'),
