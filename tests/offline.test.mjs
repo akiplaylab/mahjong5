@@ -1033,7 +1033,7 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
   }
 }))
 
-test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回を遊び比べてから 5 枚に戻せる', () => fresh(async (context, page) => {
+test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と保存値 10 回で遊んでから 5 枚に戻せる', () => fresh(async (context, page) => {
   const hand = [0, 1, 4, 8, 12, 16, 20]
   const wall = [...hand, 32, 28, 36, 33, 29, 37, 34, 30, 38, 35]
   await useWalls(context, [wall, wall, [...hand, 24], [4, 8, 12, 36, 37]])
@@ -1041,6 +1041,10 @@ test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回�
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(origin + preview)
   await waitStatus(page)
+  const limit = page.locator('#draw-limit')
+  await page.click('#open-settings')
+  assert.equal(await limit.inputValue(), '5')
+  await page.keyboard.press('Escape')
   await page.evaluate(() => {
     const prefix = 'mahjong5.test.pr-12.'
     localStorage.setItem(prefix + 'drawLimit', '32')
@@ -1051,7 +1055,6 @@ test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回�
   await waitStatus(page)
   await context.setOffline(true)
   const modes = page.locator('#hand-size')
-  const limit = page.locator('#draw-limit')
   const drawn = page.locator('#hand button.drawn')
   assert.equal(await modes.inputValue(), '5')
   await modes.selectOption('8')
@@ -1062,7 +1065,7 @@ test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回�
   await page.keyboard.press('Escape')
 
   await page.click('#play')
-  assert.equal(await page.locator('#remaining').textContent(), '9')
+  assert.equal(await page.locator('#remaining').textContent(), '4')
   assert.equal(await page.locator('#hand button').count(), 8)
   for (const [width, height] of [[1280, 800], [768, 1024], [375, 812]]) {
     await page.setViewportSize({ width, height })
@@ -1075,21 +1078,21 @@ test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回�
     assert.ok(boxes[7].left - boxes[6].right > boxes[1].left - boxes[0].right)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
-  for (let i = 0; i < 10; i++) await drawn.click()
+  for (let i = 0; i < 5; i++) await drawn.click()
   assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
-  assert.equal(await page.locator('#discards .tile').count(), 10)
+  assert.equal(await page.locator('#discards .tile').count(), 5)
   assert.deepEqual(await page.locator('#wait-tiles .tile').evaluateAll(tiles => tiles.map(tile => tile.dataset.rank)),
     ['1', '4', '7'])
   const again = await page.locator('#again').boundingBox()
   assert.ok(again && again.y >= 0 && again.y + again.height <= 812)
   await page.click('#back')
   await page.click('#open-settings')
-  assert.equal(await limit.inputValue(), '10')
-  await limit.selectOption('5')
+  assert.equal(await limit.inputValue(), '5')
+  await limit.selectOption('10')
   await page.keyboard.press('Escape')
   await page.click('#play')
-  assert.equal(await page.locator('#remaining').textContent(), '4')
-  for (let i = 0; i < 5; i++) await drawn.click()
+  assert.equal(await page.locator('#remaining').textContent(), '9')
+  for (let i = 0; i < 10; i++) await drawn.click()
   await page.click('#again')
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   assert.equal(await page.locator('#hand .win-meld').count(), 6)
@@ -1112,7 +1115,7 @@ test('PR プレビューをオフラインで開き、8 枚の 10 回と 5 回�
   await page.reload()
   await modes.selectOption('8')
   await page.click('#open-settings')
-  assert.equal(await limit.inputValue(), '5')
+  assert.equal(await limit.inputValue(), '10')
 }))
 
 test('新規プロファイルでオフラインの40枚対局を開始し、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
