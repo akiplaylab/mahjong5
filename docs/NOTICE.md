@@ -6,7 +6,7 @@
 - Copyright (c) 1994-1999, Arphic Technology Co., Ltd.
 - ライセンス: Arphic Public License (Arphic-1999)
 - 参照: https://packages.debian.org/trixie/fonts/fonts-arphic-bkai00mp
-- ライセンス原文: 同梱の [ARPHICPL.TXT](ARPHICPL.TXT)（使用したフォントの name table の license description からそのまま抽出したもの）。
+- ライセンス原文: 同梱の [ARPHICPL.TXT](licenses/ARPHICPL.TXT)（使用したフォントの name table の license description からそのまま抽出したもの）。
 - 変更: 2026-12-02 にグリフを SVG パスへ変換、中心揃え、拡大縮小、同色の輪郭追加（v2 では太さ・文字間隔・字牌の拡大率を調整）、配色と共通牌枠の追加。各 SVG の desc にも明記。
 - 対象: man1–9.svg、ji1–5.svg、ji7.svg の 15 種。
 - フォントファイルは同梱しない。SVG は外部フォント不要。上記の公開パッケージから元フォントを入手できる。
@@ -18,7 +18,7 @@
 - ChatGPT による幾何学形状・独自パスの設計。麻雀豆腐、FluffyStuff のファイルや既存牌画像のトレースは使用していない。
 - 一般的な日本式牌の配置と配色を参考にした。
 - ライセンス: [CC0 1.0 Universal（CC0-1.0）](https://creativecommons.org/publicdomain/zero/1.0/legalcode)。プロジェクト管理者が保有する権利の範囲で、この 19 種に適用する。第三者の権利やアプリ本体は適用対象外。
-- ライセンス原文: 同梱の [CC0-1.0.txt](CC0-1.0.txt)。
+- ライセンス原文: 同梱の [CC0-1.0.txt](licenses/CC0-1.0.txt)。
 
 ## ファイル対応
 
@@ -36,7 +36,7 @@
 
 ## 共有画像とアプリアイコン
 
-- `ogp.png` は [Issue #23 の承認済み画像](https://github.com/akiplaylab/mahjong5/issues/23#issuecomment-7354534558)（`mahjong5-share-assets.zip` 内の `ogp-source.png`）を 1200 × 630 px に収めたものです。
+- `ogp.png` は [Issue #95 の採用済み画像](https://github.com/akiplaylab/mahjong5/blob/571ab1c7b098180590769f216a1446023718e2e9/public/ogp.png)です。Issue #23 の承認済み画像を元に、紹介文を「5枚から遊ぶ麻雀」に更新し、縦横比を保ったまま 1200 × 630 px に調整した PNG に差し替えました。
 - アプリアイコンは [Issue #74 の承認デザイン仕様](https://github.com/akiplaylab/mahjong5/issues/74)に基づき、`assets/icon.svg` に白背景と五筒をベクター図形で作成しています。この原本から Apple Touch Icon、PWA 用の通常・maskable PNG、SVG・ICO favicon を生成しています。
 
 上記の画像は、ゲーム内の牌 SVG 34 点とは別素材です。牌 SVG に関する CC0-1.0 と Arphic Public License の適用範囲は、上記の各牌の項に記載のとおりです。
