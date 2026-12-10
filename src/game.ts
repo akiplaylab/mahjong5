@@ -299,8 +299,8 @@ export function startRound(wall = makeWall(), drawLimit?: DrawLimit, size: HandS
   return deal(wall, size, drawLimit ?? defaultDrawLimits[size])
 }
 
-export function startChallenge(goal: ChallengeGoal, drawLimit: DrawLimit = defaultDrawLimit, random = Math.random) {
-  return deal(makeWall(random), 5, drawLimit, goal)
+export function startChallenge(goal: ChallengeGoal, drawLimit?: DrawLimit, random = Math.random, size: HandSize = 5) {
+  return deal(makeWall(random), size, drawLimit ?? defaultDrawLimits[size], goal)
 }
 
 export function acceptWin(round: Round): Round {

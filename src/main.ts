@@ -13,12 +13,11 @@ const wins = document.querySelector('#wins')!
 const homeWins = document.querySelector('#home-wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
-const homeStats = document.querySelector<HTMLElement>('#home-stats')!
-const winStat = document.querySelector<HTMLElement>('#win-stat')!
 const handSizeSelect = document.querySelector<HTMLSelectElement>('#hand-size')!
 const challenge = document.querySelector<HTMLElement>('#challenge')!
 const goalButtons = document.querySelector<HTMLElement>('#challenge-goals')!
 const challengeDrawLimit = document.querySelector('#challenge-draw-limit')!
+const challengeHandSize = document.querySelector('#challenge-hand-size')!
 const challengeGoal = document.querySelector<HTMLElement>('#challenge-goal')!
 const challengeStat = document.querySelector<HTMLElement>('#challenge-stat')!
 const achievements = document.querySelector('#achievements')!
@@ -74,8 +73,15 @@ function readCount(key: string) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0
 }
 
-let totalWins = readCount('wins')
-let totalAchievements = readCount('challengeAchievements')
+const recordKeys = {
+  5: { wins: 'wins', achievements: 'challengeAchievements' },
+  8: { wins: 'wins8', achievements: 'challengeAchievements8' },
+} as const
+function readRecords(size: HandSize) {
+  const keys = recordKeys[size]
+  return { wins: readCount(keys.wins), achievements: readCount(keys.achievements) }
+}
+const records = { 5: readRecords(5), 8: readRecords(8) }
 let soundOn = read('sound') !== 'off'
 const { lifecycle: audio, play, playWin } = createAudio(() => soundOn)
 const drawLimitKeys = { 5: 'drawLimit', 8: 'drawLimit8' } as const
@@ -276,16 +282,25 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
 }
 
 function renderStats() {
-  wins.textContent = homeWins.textContent = String(totalWins)
-  achievements.textContent = homeAchievements.textContent = String(totalAchievements)
+  const current = records[handSize]
+  wins.textContent = homeWins.textContent = String(current.wins)
+  achievements.textContent = homeAchievements.textContent = String(current.achievements)
 }
 
 let roundEnded = true
 
 function showRound(round: Round, previousGroups: Map<string, Group>, delay: number, generation: number, drew = true) {
+  const win = round.win
+  const achieved = Boolean(round.goal && win && meetsChallengeGoal(round.goal, win))
   if (!roundEnded && round.phase !== 'playing') {
     roundEnded = true
     trackRound('round_end')
+    if (win) {
+      const current = records[handSize]
+      const keys = recordKeys[handSize]
+      save(keys.wins, String(++current.wins))
+      if (achieved) save(keys.achievements, String(++current.achievements))
+    }
   }
   const isDraw = round.phase === 'draw'
   const waitRanks = isDraw ? findWaits(round.hand, round.includeChun, handSize) : []
@@ -293,16 +308,6 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   const newGroups = isDraw || !drew ? [] : [...completedGroups(held(round))]
     .filter(([key]) => !previousGroups.has(key)).map(([, group]) => group)
 
-  const win = round.win
-  const achieved = Boolean(round.goal && win && meetsChallengeGoal(round.goal, win))
-  if (win && handSize === 5) {
-    totalWins++
-    save('wins', String(totalWins))
-  }
-  if (achieved) {
-    totalAchievements++
-    save('challengeAchievements', String(totalAchievements))
-  }
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderStats()
   challengeGoal.hidden = challengeStat.hidden = !round.goal
@@ -369,7 +374,7 @@ function newRound() {
   clearRound()
   const generation = audio.begin('stop')
   const drawLimit = modeDrawLimits[handSize]
-  round = selectedGoal ? startChallenge(selectedGoal, drawLimit) : startRound(undefined, drawLimit, handSize)
+  round = selectedGoal ? startChallenge(selectedGoal, drawLimit, undefined, handSize) : startRound(undefined, drawLimit, handSize)
   roundEnded = false
   trackRound('round_start')
   updateRoundSettings()
@@ -445,9 +450,7 @@ function showChallenge(goal?: ChallengeGoal) {
   target?.focus({ preventScroll: true })
 }
 
-challengeButton.addEventListener('click', () => {
-  if (handSize === 5) showChallenge()
-})
+challengeButton.addEventListener('click', () => showChallenge())
 
 for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, string][]) {
   const button = document.createElement('button')
@@ -456,7 +459,6 @@ for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, st
   button.className = 'primary-button'
   button.textContent = label
   button.addEventListener('click', () => {
-    if (handSize !== 5) return
     selectedGoal = goal
     enterGame()
   })
@@ -499,8 +501,11 @@ for (const limit of drawLimits) {
   drawLimitSelect.add(new Option(limit === 'all' ? '最後まで' : `${limit} 回`, String(limit)))
 }
 function renderDrawLimit() {
-  drawLimitSelect.value = String(modeDrawLimits[handSize])
-  if (handSize === 5) challengeDrawLimit.textContent = drawLimitSelect.selectedOptions[0].text
+  const limit = modeDrawLimits[handSize]
+  drawLimitSelect.value = String(limit)
+  challengeHandSize.textContent = `${handSize} 枚麻雀`
+  const draws = limit === 'all' ? 40 - (handSize - 1) : limit
+  challengeDrawLimit.textContent = limit === 'all' ? `最後まで（${draws} 回）` : `${draws} 回`
 }
 
 handSizeSelect.value = String(handSize)
@@ -508,11 +513,11 @@ handSizeSelect.addEventListener('change', () => {
   if (home.hidden) return
   handSize = handSizeSelect.value === '8' ? 8 : 5
   const eight = handSize === 8
-  challengeButton.hidden = homeStats.hidden = winStat.hidden = eight
   hand.classList.toggle('eight-tiles', eight)
   homeTiles.classList.toggle('eight-tiles', eight)
   renderHomeTiles()
   renderDrawLimit()
+  renderStats()
   renderYakuGuide()
 })
 renderDrawLimit()
