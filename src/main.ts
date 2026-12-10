@@ -13,7 +13,6 @@ const wins = document.querySelector('#wins')!
 const homeWins = document.querySelector('#home-wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
-const handSizeSelect = document.querySelector<HTMLSelectElement>('#hand-size')!
 const challenge = document.querySelector<HTMLElement>('#challenge')!
 const goalButtons = document.querySelector<HTMLElement>('#challenge-goals')!
 const challengeDrawLimit = document.querySelector('#challenge-draw-limit')!
@@ -44,6 +43,7 @@ const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
 const openYaku = document.querySelector<HTMLButtonElement>('#open-yaku')!
 const yakuDialog = document.querySelector<HTMLDialogElement>('#yaku-guide')!
+const handSizeField = document.querySelector<HTMLFieldSetElement>('#hand-size-field')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
 const drawLimitSelect = document.querySelector<HTMLSelectElement>('#draw-limit')!
 const numerals = '一二三四五六七八九'
@@ -91,7 +91,7 @@ function readDrawLimit(size: HandSize): DrawLimit {
     : drawLimits.find(limit => String(limit) === saved) ?? defaultDrawLimits[size]
 }
 const modeDrawLimits = { 5: readDrawLimit(5), 8: readDrawLimit(8) }
-let handSize: HandSize = 5
+let handSize: HandSize = read('handSize') === '8' ? 8 : 5
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round | undefined
 let selectedGoal: ChallengeGoal | undefined
@@ -446,6 +446,7 @@ playButton.addEventListener('click', enterGame)
 function showChallenge(goal?: ChallengeGoal) {
   home.hidden = game.hidden = true
   challenge.hidden = backButton.hidden = false
+  updateRoundSettings()
   const target = goalButtons.querySelector<HTMLButtonElement>(goal ? `button[data-goal="${goal}"]` : 'button')
   target?.focus({ preventScroll: true })
 }
@@ -477,6 +478,7 @@ backButton.addEventListener('click', () => {
   }
   challenge.hidden = game.hidden = backButton.hidden = true
   home.hidden = false
+  updateRoundSettings()
   const target = fromGoalSelection ? challengeButton : playButton
   target.focus({ preventScroll: true })
   offline?.enterHome()
@@ -508,19 +510,23 @@ function renderDrawLimit() {
   challengeDrawLimit.textContent = limit === 'all' ? `最後まで（${draws} 回）` : `${draws} 回`
 }
 
-handSizeSelect.value = String(handSize)
-handSizeSelect.addEventListener('change', () => {
-  if (home.hidden) return
-  handSize = handSizeSelect.value === '8' ? 8 : 5
+function renderHandSize() {
   const eight = handSize === 8
   hand.classList.toggle('eight-tiles', eight)
   homeTiles.classList.toggle('eight-tiles', eight)
+  playButton.textContent = `${handSize} 枚で遊ぶ`
   renderHomeTiles()
   renderDrawLimit()
   renderStats()
   renderYakuGuide()
+}
+
+renderSetting<HandSize>('hand-size', [5, 8], handSize, size => `${size} 枚`, size => {
+  if (home.hidden) return
+  handSize = size
+  save('handSize', String(size))
+  renderHandSize()
 })
-renderDrawLimit()
 drawLimitSelect.addEventListener('change', () => {
   const selected = drawLimits.find(limit => String(limit) === drawLimitSelect.value)
   if (round || selected === undefined) return
@@ -553,6 +559,7 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
 })
 
 function updateRoundSettings() {
+  handSizeField.hidden = handSizeField.disabled = home.hidden
   drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
 }
 
@@ -570,8 +577,6 @@ for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]
     offline?.resume()
   })
 }
-renderHomeTiles()
-renderYakuGuide()
-renderStats()
+renderHandSize()
 audio.bindPageEvents()
 const offline = prepareOffline(() => !home.hidden && !settings.open && !yakuDialog.open)
