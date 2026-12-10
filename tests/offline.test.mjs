@@ -1004,14 +1004,31 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       }
       assert.ok(await page.locator('#settings .settings-options label').evaluateAll(labels =>
         labels.every(label => label.offsetHeight >= 44 && label.scrollWidth <= label.clientWidth)))
+      const columns = await page.locator('#settings .settings-options-grid').evaluateAll(groups =>
+        groups.map(group => [...group.querySelectorAll('label')].map(label => {
+          const { left, width } = label.getBoundingClientRect()
+          return { left, width }
+        })))
+      const [handColumns, suitColumns, soundColumns] = columns
+      assert.equal(suitColumns.length, 3)
+      assert.deepEqual(handColumns, suitColumns.slice(0, 2))
+      assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
+      assert.ok(suitColumns.every(({ width }) => Math.abs(width - suitColumns[0].width) < .05))
+      for (const [previous, next] of [[suitColumns[0], suitColumns[1]], [suitColumns[1], suitColumns[2]]]) {
+        assert.ok(Math.abs(next.left - (previous.left + previous.width) - 4) < .05)
+      }
       const options = ['5 回', '10 回', '15 回', '20 回', '最後まで']
       assert.equal(await maxDraws.getByRole('radio').count(), options.length)
       const drawOption = name => maxDraws.getByRole('radio', { name, exact: true })
       assert.ok(await drawOption('5 回').isChecked())
-      assert.deepEqual(await drawOption('5 回').evaluate(input => {
-        const { backgroundColor, color } = getComputedStyle(input.parentElement)
-        return [backgroundColor, color]
-      }), ['rgb(35, 99, 66)', 'rgb(255, 255, 255)'])
+      const palette = radio => radio.evaluate(input => {
+        const { backgroundColor, color, borderTopColor, fontWeight } = getComputedStyle(input.parentElement)
+        return [backgroundColor, color, borderTopColor, fontWeight]
+      })
+      assert.deepEqual(await palette(drawOption('5 回')),
+        ['rgb(229, 239, 232)', 'rgb(36, 79, 56)', 'rgb(86, 134, 106)', '650'])
+      assert.deepEqual(await palette(drawOption('10 回')),
+        ['rgb(255, 255, 255)', 'rgb(34, 42, 37)', 'rgb(203, 210, 205)', '400'])
       assert.ok(await close.evaluate(button => button === document.activeElement))
       await page.keyboard.press('Tab')
       assert.ok(await five.evaluate(input => input === document.activeElement &&
