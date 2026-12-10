@@ -1,11 +1,11 @@
 import './style.css'
-import { isAnalyticsEnabled, setAnalyticsEnabled, trackRound } from './analytics'
+import { analyticsSettingKey, readAnalyticsEnabled, setAnalyticsEnabled, trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimits, discard, drawLimits, eightTileYakuGuide, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
 import type { ChallengeGoal, DrawLimit, Group, HandSize, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
-import { read, save } from './storage'
+import { read, save, storageKey } from './storage'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
 const discards = document.querySelector<HTMLDivElement>('#discards')!
@@ -548,7 +548,18 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   if (soundOn) audio.prepare()
   else audio.mute()
 })
-renderSetting('analytics', [true, false], isAnalyticsEnabled(), enabled => enabled ? 'ON' : 'OFF', setAnalyticsEnabled)
+const selectAnalytics = renderSetting(analyticsSettingKey, [true, false], readAnalyticsEnabled(),
+  enabled => enabled ? 'ON' : 'OFF', enabled => {
+    setAnalyticsEnabled(enabled)
+    save(analyticsSettingKey, enabled ? 'on' : 'off')
+  })
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage ||
+      (event.key !== null && event.key !== storageKey(analyticsSettingKey))) return
+  const enabled = readAnalyticsEnabled()
+  setAnalyticsEnabled(enabled)
+  selectAnalytics(enabled)
+})
 
 function updateRoundSettings() {
   handSizeField.hidden = handSizeField.disabled = home.hidden

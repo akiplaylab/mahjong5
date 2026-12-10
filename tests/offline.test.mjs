@@ -153,12 +153,15 @@ async function assertPlayFits(page, action) {
 test('GA4 は公開版で確定した局だけを順番に計測する', () => fresh(async (context, page) => {
   const measurementId = 'G-MOCK68'
   process.env.VITE_GA_MEASUREMENT_ID = measurementId
-  let trackedProduction, trackedPreview, development
+  let trackedProduction, trackedPreview, otherPreview, development
   try {
     trackedProduction = await files('production')
     trackedPreview = await files('pages-test')
     development = await files('development')
+    process.env.VITE_TEST_PR = '13'
+    otherPreview = await files('pages-test')
   } finally {
+    process.env.VITE_TEST_PR = '12'
     delete process.env.VITE_GA_MEASUREMENT_ID
   }
   const deployed = 'https://akiplaylab.github.io'
@@ -168,6 +171,7 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   let blocked = false
   let pendingTag
   const automaticEvents = []
+  const bundlesByBase = new Map()
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin === 'https://www.googletagmanager.com') {
@@ -186,8 +190,10 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
       automaticEvents.push(url.searchParams.get('en'))
       return route.fulfill({ status: 204 })
     }
-    const file = route.request().resourceType() === 'document' ? 'index.html' : url.pathname.slice(base.length)
-    const body = assets.get(file)
+    const matchedBase = [...bundlesByBase.keys()].find(prefix => url.pathname.startsWith(prefix))
+    const file = route.request().resourceType() === 'document'
+      ? 'index.html' : url.pathname.slice((matchedBase ?? base).length)
+    const body = (bundlesByBase.get(matchedBase) ?? assets).get(file)
     return route.fulfill({
       status: body === undefined ? 404 : 200,
       contentType: contentTypes[file.split('.').at(-1)] ?? 'text/plain',
@@ -307,11 +313,11 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
     resolve()
   }
   await page.waitForFunction(() => window.mockTagLoaded)
-  assert.deepEqual(await events(), ['page_view', 'round_start', 'round_end'])
+  assert.deepEqual(await events(), ['page_view'])
   await setOnline(false)
   await setOnline(true)
   await page.click('#again')
-  assert.deepEqual((await events()).slice(0, 4), ['page_view', 'round_start', 'round_end', 'round_start'])
+  assert.deepEqual(await events(), ['page_view', 'round_start'])
   assert.equal((await events()).filter(event => event === 'page_view').length, 1)
   assert.equal(requests, 3)
 
@@ -393,6 +399,88 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   assert.ok(await on.isChecked())
   assert.deepEqual(await events(), ['page_view'])
   assert.equal(requests, 5)
+
+  const otherPreviewPath = '/mahjong5/test/pr-13/'
+  bundlesByBase.set(preview, trackedPreview)
+  bundlesByBase.set(otherPreviewPath, otherPreview)
+  bundlesByBase.set(production, trackedProduction)
+  const second = await context.newPage()
+  const previewTab = await context.newPage()
+  const otherPreviewTab = await context.newPage()
+  const analyticsRadio = (tab, label) => tab.getByRole('group', { name: 'アクセス解析' })
+    .getByRole('radio', { name: label })
+  const waitSelection = (tab, allowed) => tab.waitForFunction(value =>
+    document.querySelector('#analytics input:checked')?.value === String(value), allowed)
+  const waitMeasurement = (tab, allowed) => tab.waitForFunction(({ measurementId, allowed }) =>
+    window[`ga-disable-${measurementId}`] === !allowed, { measurementId, allowed })
+  await second.goto(deployed + production)
+  await second.waitForFunction(() => window.dataLayer?.some(entry => entry[1] === 'page_view'))
+  await second.click('#play')
+  await second.click('#open-settings')
+  await second.locator('#sound').getByLabel('OFF', { exact: true }).check()
+  const secondHand = await second.locator('#hand [data-id]').evaluateAll(tiles => tiles.map(tile => tile.dataset.id))
+  const secondEvents = () => second.evaluate(() => window.dataLayer
+    .filter(entry => entry[0] === 'event').map(entry => entry[1]))
+  const secondEventsBeforeSwitching = await secondEvents()
+  assert.deepEqual(secondEventsBeforeSwitching.slice(0, 2), ['page_view', 'round_start'])
+  for (const tab of [page, second]) {
+    await tab.evaluate(() => {
+      window.analyticsWrites = []
+      const setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'mahjong5.analytics') window.analyticsWrites.push(value)
+        return setItem.call(this, key, value)
+      }
+    })
+  }
+
+  for (const [source, receiver, allowed] of [
+    [page, second, false], [second, page, true], [second, page, false], [page, second, true],
+  ]) {
+    const sent = automaticEvents.length
+    await analyticsRadio(source, allowed ? 'ON' : 'OFF').check()
+    await waitSelection(receiver, allowed)
+    await waitMeasurement(receiver, allowed)
+    await receiver.evaluate(() => window.mockAutomaticEvent())
+    assert.equal(automaticEvents.length, sent + Number(allowed))
+  }
+  assert.deepEqual(await page.evaluate(() => window.analyticsWrites), ['off', 'on'])
+  assert.deepEqual(await second.evaluate(() => window.analyticsWrites), ['on', 'off'])
+  assert.equal(await page.locator('#sound').getByLabel('ON', { exact: true }).isChecked(), true)
+  assert.equal(await second.locator('#sound').getByLabel('OFF', { exact: true }).isChecked(), true)
+  assert.deepEqual(await second.locator('#hand [data-id]').evaluateAll(tiles => tiles.map(tile => tile.dataset.id)), secondHand)
+  assert.deepEqual(await events(), ['page_view'])
+  assert.deepEqual(await secondEvents(), secondEventsBeforeSwitching)
+  assert.equal(requests, 6)
+
+  await previewTab.goto(deployed + preview)
+  await otherPreviewTab.goto(deployed + otherPreviewPath)
+  for (const tab of [previewTab, otherPreviewTab]) await tab.click('#open-settings')
+  assert.ok(await analyticsRadio(previewTab, 'OFF').isChecked())
+  assert.ok(await analyticsRadio(otherPreviewTab, 'ON').isChecked())
+  await analyticsRadio(previewTab, 'ON').check()
+  await analyticsRadio(otherPreviewTab, 'OFF').check()
+  await analyticsRadio(page, 'OFF').check()
+  await waitSelection(second, false)
+  await waitMeasurement(second, false)
+  assert.ok(await analyticsRadio(previewTab, 'ON').isChecked())
+  assert.ok(await analyticsRadio(otherPreviewTab, 'OFF').isChecked())
+  await previewTab.evaluate(() => localStorage.removeItem('mahjong5.analytics'))
+  await waitSelection(page, true)
+  await waitSelection(second, true)
+  await waitMeasurement(page, true)
+  await waitMeasurement(second, true)
+  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.analytics')), null)
+
+  await analyticsRadio(page, 'OFF').check()
+  await waitSelection(second, false)
+  await previewTab.evaluate(() => localStorage.clear())
+  for (const tab of [page, second, otherPreviewTab]) await waitSelection(tab, true)
+  for (const tab of [page, second]) await waitMeasurement(tab, true)
+  assert.deepEqual(await page.evaluate(() => window.analyticsWrites), ['off', 'on', 'off', 'off'])
+  assert.deepEqual(await second.evaluate(() => window.analyticsWrites), ['on', 'off'])
+  assert.equal(await page.evaluate(() => localStorage.length), 0)
+  assert.equal(requests, 6)
 }, { serviceWorkers: 'block' }))
 
 test('役一覧を狭い画面から PC まで内部スクロールでき、設定とは同時に開かない', () => fresh(async (context, page) => {
