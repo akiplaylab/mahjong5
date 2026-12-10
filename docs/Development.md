@@ -41,7 +41,7 @@ npm run build:test
 npm run preview -- --mode pages-test
 ```
 
-本番公開時は GitHub Actions のリポジトリ変数 `GA_MEASUREMENT_ID` をビルドの `VITE_GA_MEASUREMENT_ID` に渡します。公開先ごとの動作は[仕様書](Specification.md#設定集計互換性)を参照してください。配布時に同梱する素材の通知とライセンスは[出典と権利](../NOTICE.md)を参照してください。
+本番公開時は GitHub Actions のリポジトリ変数 `GA_MEASUREMENT_ID` をビルドの `VITE_GA_MEASUREMENT_ID` に渡します。公開先ごとの動作は[仕様書](Specification.md#設定集計互換性)を参照してください。配布時に同梱する素材の通知とライセンスは[出典と権利](NOTICE.md)を参照してください。
 
 ## 受け入れテスト
 
@@ -66,4 +66,4 @@ node build/generate-icons.mjs
 
 生成先は `public/` です。Apple Touch Icon は 180 px、通常版の PWA アイコンは 192・512 px、maskable 版は 512 px です。maskable 版の図柄は中央の直径 80% の円内に収めます。SVG favicon は原本と同一で、ICO は 16・32 px 版を収録します。
 
-共有画像を更新するときは `public/ogp.png` を 1200 × 630 px で用意します。素材を更新したら出典・変更・ライセンス適用範囲を [NOTICE.md](../NOTICE.md) に反映し、ビルドで素材と権利文書が同梱されることを確認します。研究・検証の記録は [調査資料](research/2026-12-03-mahjong5/README.md)を参照してください。
+共有画像を更新するときは `public/ogp.png` を 1200 × 630 px で用意します。素材を更新したら出典・変更・ライセンス適用範囲を [NOTICE.md](NOTICE.md) に反映し、ビルドで素材と権利文書が同梱されることを確認します。研究・検証の記録は [調査資料](research/2026-12-03-mahjong5/README.md)を参照してください。

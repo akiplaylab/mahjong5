@@ -26,13 +26,15 @@ export function offline(): Plugin {
           fileName: 'web-common-LICENSE.txt',
           source: await readFile(new URL('../node_modules/@akiplaylab/web-common/LICENSE', import.meta.url)),
         })
-        const noticeFiles = ['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(fileName => ({
-          fileName, url: new URL(`../${fileName}`, import.meta.url),
-        }))
-        if (noticeFiles.some(({ url }) => existsSync(url))) {
-          for (const { fileName, url } of noticeFiles) {
-            this.emitFile({ type: 'asset', fileName, source: await readFile(url) })
-          }
+        const notice = await readFile(new URL('../docs/NOTICE.md', import.meta.url), 'utf8')
+        this.emitFile({
+          type: 'asset',
+          fileName: 'NOTICE.md',
+          source: notice.replaceAll('](licenses/', ']('),
+        })
+        for (const fileName of ['ARPHICPL.TXT', 'CC0-1.0.txt']) {
+          const source = await readFile(new URL(`../docs/licenses/${fileName}`, import.meta.url))
+          this.emitFile({ type: 'asset', fileName, source })
         }
         const assets = Object.keys(bundle).sort().map(path => {
           const output = bundle[path]

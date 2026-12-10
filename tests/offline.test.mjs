@@ -1084,17 +1084,27 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     assert.ok([16, 32].includes(images[0][0]))
     assert.deepEqual(images.slice(2), [[180, 180], [1200, 630], [192, 192], [512, 512], [512, 512]])
 
-    const notices = new Map(['NOTICE.md', 'ARPHICPL.TXT', 'CC0-1.0.txt'].map(file => [file, file]))
-    notices.set('web-common-LICENSE.txt', 'node_modules/@akiplaylab/web-common/LICENSE')
+    const notices = new Map([
+      ['NOTICE.md', 'docs/NOTICE.md'],
+      ['ARPHICPL.TXT', 'docs/licenses/ARPHICPL.TXT'],
+      ['CC0-1.0.txt', 'docs/licenses/CC0-1.0.txt'],
+      ['web-common-LICENSE.txt', 'node_modules/@akiplaylab/web-common/LICENSE'],
+    ])
+    const notice = output.get('NOTICE.md')
+    assert.match(notice, /\]\(ARPHICPL\.TXT\)/)
+    assert.match(notice, /\]\(CC0-1\.0\.txt\)/)
     for (const [file, sourcePath] of notices) {
       const source = await readFile(new URL(`../${sourcePath}`, import.meta.url))
-      assert.deepEqual(Buffer.from(output.get(file)), source)
+      const expected = file === 'NOTICE.md'
+        ? Buffer.from(source.toString('utf8').replaceAll('](licenses/', ']('))
+        : source
+      assert.deepEqual(Buffer.from(output.get(file)), expected)
       const content = await page.evaluate(async path => {
         const response = await fetch(path)
         if (!response.ok) throw new Error(`Notice is unavailable offline: ${path}`)
         return Array.from(new Uint8Array(await response.arrayBuffer()))
       }, base + file)
-      assert.deepEqual(Buffer.from(content), source)
+      assert.deepEqual(Buffer.from(content), expected)
     }
   }))
 }
