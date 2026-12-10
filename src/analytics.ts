@@ -1,32 +1,29 @@
 import { createAnalytics } from '@akiplaylab/web-common/analytics'
+import { read } from './storage'
 
-const { hostname, pathname, protocol, port } = window.location
-const analytics = createAnalytics({
-  enabled: import.meta.env.PROD && import.meta.env.MODE === 'production' &&
-    protocol === 'https:' && !port && hostname === 'akiplaylab.github.io' &&
-    (pathname === '/mahjong5/' || pathname === '/mahjong5/index.html'),
-  measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID,
-})
+export const analyticsSettingKey = 'analytics'
 
-let initialization: Promise<boolean> | undefined
-let connectionGeneration = 0
-
-function initialize() {
-  if (initialization || !navigator.onLine) return
-  initialization = analytics.initialize().then(ready => {
-    if (!ready && !navigator.onLine) initialization = undefined
-    return ready
-  })
+export function readAnalyticsEnabled() {
+  return read(analyticsSettingKey) !== 'off'
 }
 
-window.addEventListener('offline', () => { connectionGeneration++ })
-window.addEventListener('online', initialize)
-initialize()
+const { hostname, pathname, protocol, port } = window.location
+const isPublicDeployment = import.meta.env.PROD && import.meta.env.MODE === 'production' &&
+  protocol === 'https:' && !port && hostname === 'akiplaylab.github.io' &&
+  (pathname === '/mahjong5/' || pathname === '/mahjong5/index.html')
+
+const analytics = createAnalytics({
+  measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID,
+  enabled: isPublicDeployment && readAnalyticsEnabled(),
+})
+
+void analytics.initialize()
+window.addEventListener('online', () => void analytics.initialize())
+
+export function setAnalyticsEnabled(enabled: boolean) {
+  analytics.setEnabled(isPublicDeployment && enabled)
+}
 
 export function trackRound(event: 'round_start' | 'round_end') {
-  if (!navigator.onLine) return
-  const generation = connectionGeneration
-  void initialization?.then(ready => {
-    if (ready && generation === connectionGeneration) analytics.track(event)
-  })
+  analytics.track(event)
 }

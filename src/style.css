@@ -231,7 +231,10 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   z-index: 1;
 }
 #settings .settings-options label:has(:disabled) { opacity: .55; cursor: default; }
-#settings .settings-footer { border-top: 1px solid var(--settings-border); color: #4e5952; }
+#settings :is(.settings-analytics, .settings-footer) { border-top: 1px solid var(--settings-border); }
+#settings .settings-analytics { padding-block: 12px; }
+#settings :is(.settings-footer, #analytics-description) { color: #4e5952; }
+#settings #analytics-description { margin: 8px 0 0; font-size: .8125rem; }
 #settings #offline { font-size: .875rem; }
 #settings #build-version a { color: inherit; text-decoration: underline; }
 #settings #build-version a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
