@@ -83,6 +83,12 @@ function waitStatus(page, status = ready) {
   return page.waitForFunction(expected => document.querySelector('#offline-status')?.textContent === expected, status)
 }
 
+async function selectHandSize(page, size) {
+  await page.click('#open-settings')
+  await page.getByRole('radio', { name: `${size} 枚`, exact: true }).check()
+  await page.keyboard.press('Escape')
+}
+
 async function useWalls(context, walls, holdTones = false) {
   await context.addInitScript(({ walls, holdTones }) => {
     const swaps = walls.flatMap(ids => {
@@ -981,7 +987,14 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('combobox', { name: '最大ツモ回数' })
       assert.deepEqual(await page.locator('#settings .settings-field > legend, #draw-limit-field label').allTextContents(),
-        ['牌の種類', '最大ツモ回数', '効果音'])
+        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音'])
+      const sizes = page.getByRole('group', { name: '手牌の枚数' })
+      const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
+      const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
+      assert.equal(await sizes.getByRole('radio').count(), 2)
+      assert.ok(await five.isChecked())
+      const [first, second] = await Promise.all([five.boundingBox(), eight.boundingBox()])
+      assert.ok(first.x + first.width < second.x && first.y === second.y)
       assert.deepEqual(await maxDraws.locator('option').allTextContents(), ['5 回', '10 回', '15 回', '20 回', '最後まで'])
       assert.equal(await maxDraws.inputValue(), '5')
       const label = await page.locator('label[for="draw-limit"]').boundingBox()
@@ -991,8 +1004,16 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       assert.ok(Math.abs(label.y + label.height / 2 - select.y - select.height / 2) < 1)
       if (hasTouch) await maxDraws.tap()
       assert.equal(await maxDraws.selectOption('15').then(([value]) => value), '15')
+      await five.press('ArrowRight')
+      assert.ok(await eight.isChecked())
+      assert.equal(await maxDraws.inputValue(), '5')
+      await page.keyboard.press('Escape')
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
       await page.reload()
+      assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
       await settings.click()
+      assert.ok(await eight.isChecked())
+      await eight.press('ArrowLeft')
       assert.equal(await maxDraws.inputValue(), '15')
     } finally {
       await context.close()
@@ -1015,9 +1036,11 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
       localStorage.setItem('mahjong5.sound', 'off')
       localStorage.setItem('mahjong5.drawLimit', saved)
       localStorage.setItem('mahjong5.honorTiles', honorTiles)
+      localStorage.setItem('mahjong5.handSize', '14')
     }, [saved, honorTiles])
     await page.reload()
     assert.equal(await page.locator('#home-wins').textContent(), '23')
+    assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
     assert.deepEqual(await page.locator('#home-tiles .tile').evaluateAll(tiles =>
       tiles.map(tile => tile.getAttribute('aria-label'))), ['三筒', '四筒', '五筒', '中', '中'])
     await page.click('#open-settings')
@@ -1041,9 +1064,8 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(origin + preview)
   await waitStatus(page)
-  const limit = page.locator('#draw-limit')
   await page.click('#open-settings')
-  assert.equal(await limit.inputValue(), '5')
+  assert.equal(await page.locator('#draw-limit').inputValue(), '5')
   await page.keyboard.press('Escape')
   await page.evaluate(() => {
     const prefix = 'mahjong5.test.pr-12.'
@@ -1054,10 +1076,21 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.reload()
   await waitStatus(page)
   await context.setOffline(true)
-  const modes = page.locator('#hand-size')
+  assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
+  await selectHandSize(page, 8)
+  await page.close()
+  page = await context.newPage()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(origin + preview)
+  const limit = page.locator('#draw-limit')
   const drawn = page.locator('#hand button.drawn')
-  assert.equal(await modes.inputValue(), '5')
-  await modes.selectOption('8')
+  assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
+  assert.equal(await page.locator('#home-tiles .tile').count(), 8)
+  assert.deepEqual(await page.evaluate(() => [
+    localStorage.getItem('mahjong5.test.pr-12.handSize'),
+    localStorage.getItem('mahjong5.handSize'),
+  ]), ['8', null])
   assert.ok(await page.locator('#open-challenge').isVisible())
   assert.equal(await page.locator('#home-wins').textContent(), '0')
   assert.equal(await page.locator('#home-achievements').textContent(), '0')
@@ -1101,7 +1134,7 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   assert.equal(await page.locator('#hand .win-pair').count(), 2)
   assert.equal(await page.locator('#result-detail').textContent(), '天和')
   await page.click('#back')
-  await modes.selectOption('5')
+  await selectHandSize(page, 5)
   assert.equal(await page.locator('#home-wins').textContent(), '19')
   assert.equal(await page.locator('#home-achievements').textContent(), '7')
   await page.click('#open-yaku')
@@ -1115,7 +1148,8 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.click('#back')
   assert.equal(await page.locator('#home-wins').textContent(), '20')
   await page.reload()
-  await modes.selectOption('8')
+  assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
+  await selectHandSize(page, 8)
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   assert.equal(await page.locator('#home-achievements').textContent(), '0')
   await page.click('#open-settings')
@@ -1136,10 +1170,9 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
 
   const stats = (prefix = '') => Promise.all(['wins', 'achievements'].map(id =>
     page.locator(`#${prefix}${id}`).textContent()))
-  const modes = page.locator('#hand-size')
   const drawn = page.locator('#hand button.drawn')
   const accept = page.locator('#accept-win')
-  await modes.selectOption('8')
+  await selectHandSize(page, 8)
   await page.click('#open-challenge')
   assert.equal(await page.locator('#challenge-hand-size').textContent(), '8 枚麻雀')
   assert.equal(await page.locator('#challenge-draw-limit').textContent(), '5 回')
@@ -1160,6 +1193,8 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   }
 
   await page.click('#open-settings')
+  assert.ok(await page.locator('#hand-size-field').isHidden())
+  assert.ok(await page.locator('#hand-size-field input').first().isDisabled())
   await page.locator('#draw-limit').selectOption('all')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#challenge-draw-limit').textContent(), '最後まで（33 回）')
@@ -1199,8 +1234,7 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   await page.click('#back')
   assert.deepEqual(await stats('home-'), ['8', '7'])
   await page.reload()
-  assert.deepEqual(await stats('home-'), ['0', '0'])
-  await modes.selectOption('8')
+  assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
   assert.deepEqual(await stats('home-'), ['8', '7'])
 }))
 
@@ -1231,6 +1265,8 @@ test('新規プロファイルでオフラインの40枚対局を開始し、36 
   await page.click('#open-settings')
   assert.equal(await honorTiles.count(), 0)
   assert.ok(await page.locator('#draw-limit').isDisabled())
+  assert.ok(await page.locator('#hand-size-field').isHidden())
+  assert.ok(await page.locator('#hand-size-field input').first().isDisabled())
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#discards img').first().getAttribute('src'), /\/assets\/ji7-/)
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou2-/)

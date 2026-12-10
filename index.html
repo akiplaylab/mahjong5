@@ -55,15 +55,8 @@
 
     <div id="home">
       <div id="home-tiles" class="home-tiles" role="group" aria-label="和了形の例"></div>
-      <div class="hand-size-choice">
-        <label for="hand-size">手牌の枚数</label>
-        <select id="hand-size" class="settings-button">
-          <option value="5">5 枚</option>
-          <option value="8">8 枚（試作）</option>
-        </select>
-      </div>
       <div class="home-actions">
-        <button id="play" class="primary-button" type="button">遊ぶ</button>
+        <button id="play" class="primary-button" type="button">5 枚で遊ぶ</button>
         <button id="open-challenge" class="primary-button" type="button">チャレンジ</button>
       </div>
       <div class="stats" id="home-stats">
@@ -137,15 +130,19 @@
   </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <h2 id="settings-title">設定</h2>
-    <fieldset class="settings-field">
-      <legend>牌の種類</legend>
-      <div id="tile-suit" class="settings-options"></div>
+    <fieldset id="hand-size-field" class="settings-field">
+      <legend>手牌の枚数</legend>
+      <div id="hand-size" class="settings-options"></div>
     </fieldset>
     <fieldset id="draw-limit-field" class="settings-field">
       <div class="settings-row">
         <label for="draw-limit">最大ツモ回数</label>
         <select id="draw-limit" class="settings-button"></select>
       </div>
+    </fieldset>
+    <fieldset class="settings-field">
+      <legend>牌の種類</legend>
+      <div id="tile-suit" class="settings-options"></div>
     </fieldset>
     <fieldset class="settings-field">
       <legend>効果音</legend>
