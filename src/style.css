@@ -88,13 +88,6 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: #4e5952; }
   font-size: 1.125rem;
   font-weight: 700;
 }
-#settings {
-  width: min(320px, calc(100% - 24px));
-  padding: 20px;
-  border: 1px solid #cbd2cd;
-  border-radius: 8px;
-  color: inherit;
-}
 #settings::backdrop, #yaku-guide::backdrop { background: #222a2566; }
 #yaku-guide {
   width: min(480px, calc(100% - 24px));
@@ -145,55 +138,97 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
 .eight-tiles .yaku-drawn { margin-inline-start: 8px; }
 .yaku-tiles .tile { display: block; width: 100%; }
 .yaku-also { font-size: .875rem; color: #4e5952; }
-#settings h2 { font-size: 1.125rem; }
-#settings form { display: flex; justify-content: flex-end; }
-.settings-field { min-inline-size: 0; margin: 16px 0; padding: 0; border: 0; }
-.settings-field legend { margin-bottom: 6px; padding: 0; font-weight: 650; }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.settings-row label { font-weight: 650; }
-#draw-limit { font: inherit; }
-#draw-limit:focus-visible { outline: 3px solid #23704d; outline-offset: 2px; }
-.settings-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.settings-options label {
-  display: inline-flex;
+#settings {
+  width: min(352px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#settings .settings-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#settings .settings-close {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+}
+#settings .settings-body { display: grid; gap: 16px; margin-block: 16px; }
+#settings .settings-field { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+#settings .settings-field legend { margin-bottom: 8px; padding: 0; font-weight: 650; }
+#settings .settings-options { display: flex; flex-wrap: wrap; gap: 4px; }
+#settings .settings-options label {
+  position: relative;
+  flex: 1 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
   min-height: 44px;
-  padding-inline: 8px;
-  border: 1px solid #cbd2cd;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  touch-action: manipulation;
+  padding: 5px 4px;
   white-space: nowrap;
 }
-.settings-options input { margin: 0; accent-color: #23704d; }
-.settings-options label:has(:checked) { border-color: #23704d; background: #e6f1e9; font-weight: 650; }
-.settings-options label:has(:focus-visible) { outline: 3px solid #23704d; outline-offset: 2px; }
-#tile-suit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#tile-suit label {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
-  padding: 6px 4px;
+#settings .settings-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+  touch-action: manipulation;
 }
-#tile-suit img {
-  grid-column: span 2;
-  grid-row: 1;
-  justify-self: center;
-  width: 28px;
-  height: 38px;
-  object-fit: contain;
+#settings .settings-options img { width: 28px; height: 38px; object-fit: contain; }
+#settings .settings-footer { padding-top: 8px; text-align: center; }
+#settings .offline-status { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; }
+#settings .offline-status svg { flex: none; }
+#settings #offline-retry { margin-top: 4px; }
+#settings #build-version { margin: 0; font-size: .75rem; }
+#settings #build-version > span:first-child { white-space: nowrap; }
+#settings #build-version a {
+  display: inline-block;
+  padding-inline: 4px;
+  line-height: 44px;
+  white-space: nowrap;
 }
-#offline {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #cbd2cd;
-  color: #4e5952;
-  font-size: .875rem;
+
+#settings {
+  --settings-border: #cbd2cd;
+  --settings-selected: #236342;
+  --settings-focus: #23704d;
+  --settings-choice-radius: 6px;
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  color: inherit;
 }
-.offline-status { display: flex; align-items: center; gap: 8px; margin: 0; }
-.offline-status svg { flex: none; }
+#settings h2 { font-size: 1.125rem; color: inherit; }
+#settings .settings-options label {
+  border: 1px solid var(--settings-border);
+  border-radius: var(--settings-choice-radius);
+  background: #fff;
+  cursor: pointer;
+}
+#settings .settings-options label:has(:checked) {
+  border-color: var(--settings-selected);
+  background: var(--settings-selected);
+  color: white;
+  font-weight: 650;
+}
+#settings .settings-options label:has(:focus-visible) {
+  outline: 3px solid var(--settings-focus);
+  outline-offset: 1px;
+  z-index: 1;
+}
+#settings .settings-options label:has(:disabled) { opacity: .55; cursor: default; }
+#settings .settings-footer { border-top: 1px solid var(--settings-border); color: #4e5952; }
+#settings #offline { font-size: .875rem; }
+#settings #build-version a { color: inherit; text-decoration: underline; }
+#settings #build-version a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #offline-update:not(:empty) {
   position: fixed;
   z-index: 10;
@@ -207,18 +242,6 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   background: #222;
 }
 #offline-update:empty { position: absolute; margin: 0; }
-#offline-retry { margin-top: 8px; }
-#build-version { margin: 16px 0 0; font-size: .75rem; color: #4e5952; text-align: center; }
-#build-version > span:first-child { white-space: nowrap; }
-#build-version a {
-  display: inline-block;
-  padding-inline: 4px;
-  line-height: 44px;
-  color: inherit;
-  text-decoration: underline;
-  white-space: nowrap;
-}
-#build-version a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .stats {
   display: flex;
   flex-wrap: wrap;

@@ -45,7 +45,6 @@ const openYaku = document.querySelector<HTMLButtonElement>('#open-yaku')!
 const yakuDialog = document.querySelector<HTMLDialogElement>('#yaku-guide')!
 const handSizeField = document.querySelector<HTMLFieldSetElement>('#hand-size-field')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
-const drawLimitSelect = document.querySelector<HTMLSelectElement>('#draw-limit')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
   { id: 'man', label: '萬子', suffix: '萬' },
@@ -106,18 +105,24 @@ function renderSetting<T>(
   onChange: (option: T) => void,
 ) {
   const group = document.getElementById(name)!
-  group.replaceChildren(...options.map(option => {
+  const choices = options.map(option => {
     const choice = document.createElement('label')
     const input = document.createElement('input')
     input.type = 'radio'
     input.name = name
-    input.checked = option === selected
+    input.value = String(option)
     input.addEventListener('change', () => {
       if (input.checked) onChange(option)
     })
     choice.append(input, label(option))
-    return choice
-  }))
+    return { choice, input, option }
+  })
+  const select = (value: T) => {
+    for (const { input, option } of choices) input.checked = option === value
+  }
+  group.replaceChildren(...choices.map(({ choice }) => choice))
+  select(selected)
+  return select
 }
 
 function updateTileFace(face: HTMLElement, image: HTMLImageElement, rank: number) {
@@ -499,12 +504,9 @@ again.addEventListener('click', () => {
   focusRound()
 })
 
-for (const limit of drawLimits) {
-  drawLimitSelect.add(new Option(limit === 'all' ? '最後まで' : `${limit} 回`, String(limit)))
-}
 function renderDrawLimit() {
   const limit = modeDrawLimits[handSize]
-  drawLimitSelect.value = String(limit)
+  selectDrawLimit(limit)
   challengeHandSize.textContent = `${handSize} 枚麻雀`
   const draws = limit === 'all' ? 40 - (handSize - 1) : limit
   challengeDrawLimit.textContent = limit === 'all' ? `最後まで（${draws} 回）` : `${draws} 回`
@@ -527,13 +529,13 @@ renderSetting<HandSize>('hand-size', [5, 8], handSize, size => `${size} 枚`, si
   save('handSize', String(size))
   renderHandSize()
 })
-drawLimitSelect.addEventListener('change', () => {
-  const selected = drawLimits.find(limit => String(limit) === drawLimitSelect.value)
-  if (round || selected === undefined) return
-  modeDrawLimits[handSize] = selected
-  renderDrawLimit()
-  save(drawLimitKeys[handSize], String(selected))
-})
+const selectDrawLimit = renderSetting('draw-limit', drawLimits, modeDrawLimits[handSize],
+  limit => limit === 'all' ? '最後まで' : `${limit} 回`, selected => {
+    if (round) return
+    modeDrawLimits[handSize] = selected
+    renderDrawLimit()
+    save(drawLimitKeys[handSize], String(selected))
+  })
 renderSetting('tile-suit', tileSuits, tileSuit, suit => {
   const label = document.createDocumentFragment()
   const image = document.createElement('img')
