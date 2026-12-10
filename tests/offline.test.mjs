@@ -420,7 +420,7 @@ test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', 
   await page.goto(origin + preview)
   for (const [limit, draws] of limits) {
     await page.click('#open-settings')
-    await page.locator('#draw-limit').selectOption(String(limit))
+    await page.locator(`#draw-limit input[value="${limit}"]`).check()
     await page.keyboard.press('Escape')
     for (const challenge of [false, true]) {
       if (challenge) {
@@ -458,7 +458,7 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
     assert.equal(await stamp.isVisible(), false)
     await page.click('#open-settings')
     assert.equal(await stamp.isVisible(), true)
-    assert.equal(await page.locator('#settings > :last-child').getAttribute('id'), 'build-version')
+    assert.equal(await page.locator('#settings .settings-footer > :last-child').getAttribute('id'), 'build-version')
     if (base === preview) {
       assert.equal(await stamp.innerText(), 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex')
@@ -789,7 +789,7 @@ test('戻るで一つ前の画面を開き、和了候補の途中終了を記�
   assert.equal(await page.locator('#hand .tile, #discards .tile, .flight').count(), 0)
 
   await page.locator('#open-settings').press('Enter')
-  await page.locator('#draw-limit').selectOption('10')
+  await page.locator('#draw-limit input[value="10"]').check()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#challenge-draw-limit').textContent(), '10 回')
   await page.getByRole('button', { name: '2 翻以上', exact: true }).press('Enter')
@@ -833,7 +833,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
     await page.getByLabel(label).check()
     assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), new RegExp(`/assets/${suit}`))
   }
-  await page.getByRole('combobox', { name: '最大ツモ回数' }).selectOption('5')
+  await page.locator('#draw-limit input[value="5"]').check()
   await page.getByLabel('OFF', { exact: true }).check()
   await page.getByLabel('ON', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
@@ -978,15 +978,15 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
 }))
 
 test('スマートフォン・タブレット・PC の設定でツモ上限を選択して保存できる', () => fresh(async () => {
-  for (const [width, height, hasTouch] of [[320, 568, true], [768, 1024, true], [1440, 900, false]]) {
+  for (const [width, height, hasTouch] of [[320, 568, true], [390, 844, true], [667, 320, true], [768, 1024, true], [1440, 900, false]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch })
     try {
       const page = await context.newPage()
       await page.goto(origin + production)
       const settings = page.locator('#open-settings')
       await (hasTouch ? settings.tap() : settings.press('Enter'))
-      const maxDraws = page.getByRole('combobox', { name: '最大ツモ回数' })
-      assert.deepEqual(await page.locator('#settings .settings-field > legend, #draw-limit-field label').allTextContents(),
+      const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
+      assert.deepEqual(await page.locator('#settings .settings-field > legend').allTextContents(),
         ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
@@ -995,18 +995,53 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       assert.ok(await five.isChecked())
       const [first, second] = await Promise.all([five.boundingBox(), eight.boundingBox()])
       assert.ok(first.x + first.width < second.x && first.y === second.y)
-      assert.deepEqual(await maxDraws.locator('option').allTextContents(), ['5 回', '10 回', '15 回', '20 回', '最後まで'])
-      assert.equal(await maxDraws.inputValue(), '5')
-      const label = await page.locator('label[for="draw-limit"]').boundingBox()
-      const select = await maxDraws.boundingBox()
-      const dialog = await page.locator('#settings').boundingBox()
-      assert.ok(label.x + label.width <= select.x && select.x + select.width <= dialog.x + dialog.width)
-      assert.ok(Math.abs(label.y + label.height / 2 - select.y - select.height / 2) < 1)
-      if (hasTouch) await maxDraws.tap()
-      assert.equal(await maxDraws.selectOption('15').then(([value]) => value), '15')
+      const close = page.getByRole('button', { name: '閉じる' })
+      const dialog = page.getByRole('dialog', { name: '設定' })
+      assert.ok(await close.evaluate(button => button.offsetWidth >= 44 && button.offsetHeight >= 44))
+      assert.ok(await dialog.evaluate(element => element.scrollWidth === element.clientWidth))
+      if (height === 320) {
+        assert.ok(await dialog.evaluate(element => element.scrollHeight > element.clientHeight))
+      }
+      assert.ok(await page.locator('#settings .settings-options label').evaluateAll(labels =>
+        labels.every(label => label.offsetHeight >= 44 && label.scrollWidth <= label.clientWidth)))
+      const columns = await page.locator('#settings .settings-options-grid').evaluateAll(groups =>
+        groups.map(group => [...group.querySelectorAll('label')].map(label => {
+          const { left, width } = label.getBoundingClientRect()
+          return { left, width }
+        })))
+      const [handColumns, suitColumns, soundColumns] = columns
+      assert.equal(suitColumns.length, 3)
+      assert.deepEqual(handColumns, suitColumns.slice(0, 2))
+      assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
+      assert.ok(suitColumns.every(({ width }) => Math.abs(width - suitColumns[0].width) < .05))
+      for (const [previous, next] of [[suitColumns[0], suitColumns[1]], [suitColumns[1], suitColumns[2]]]) {
+        assert.ok(Math.abs(next.left - (previous.left + previous.width) - 4) < .05)
+      }
+      const options = ['5 回', '10 回', '15 回', '20 回', '最後まで']
+      assert.equal(await maxDraws.getByRole('radio').count(), options.length)
+      const drawOption = name => maxDraws.getByRole('radio', { name, exact: true })
+      assert.ok(await drawOption('5 回').isChecked())
+      const palette = radio => radio.evaluate(input => {
+        const { backgroundColor, color, borderTopColor, fontWeight } = getComputedStyle(input.parentElement)
+        return [backgroundColor, color, borderTopColor, fontWeight]
+      })
+      assert.deepEqual(await palette(drawOption('5 回')),
+        ['rgb(229, 239, 232)', 'rgb(36, 79, 56)', 'rgb(86, 134, 106)', '650'])
+      assert.deepEqual(await palette(drawOption('10 回')),
+        ['rgb(255, 255, 255)', 'rgb(34, 42, 37)', 'rgb(203, 210, 205)', '400'])
+      assert.ok(await close.evaluate(button => button === document.activeElement))
+      await page.keyboard.press('Tab')
+      assert.ok(await five.evaluate(input => input === document.activeElement &&
+        getComputedStyle(input.parentElement).outlineStyle === 'solid'))
+      for (const name of options) {
+        const radio = drawOption(name)
+        await (hasTouch ? radio.tap() : radio.check())
+        assert.ok(await radio.isChecked())
+      }
+      await drawOption('15 回').check()
       await five.press('ArrowRight')
       assert.ok(await eight.isChecked())
-      assert.equal(await maxDraws.inputValue(), '5')
+      assert.ok(await drawOption('5 回').isChecked())
       await page.keyboard.press('Escape')
       assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
       await page.reload()
@@ -1014,7 +1049,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       await settings.click()
       assert.ok(await eight.isChecked())
       await eight.press('ArrowLeft')
-      assert.equal(await maxDraws.inputValue(), '15')
+      assert.ok(await drawOption('15 回').isChecked())
     } finally {
       await context.close()
     }
@@ -1048,7 +1083,7 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
     assert.ok(await page.getByLabel('筒子', { exact: true }).isChecked())
     assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
     const limitLabel = saved === '32' || saved === 'all' ? '最後まで' : `${saved === 'invalid' ? 5 : saved} 回`
-    assert.equal(await page.locator('#draw-limit option:checked').textContent(), limitLabel)
+    assert.equal(await page.locator('#draw-limit label:has(:checked)').textContent(), limitLabel)
     await page.keyboard.press('Escape')
     await page.click('#play')
     assert.equal(await page.locator('#remaining').textContent(), remaining)
@@ -1065,7 +1100,7 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.goto(origin + preview)
   await waitStatus(page)
   await page.click('#open-settings')
-  assert.equal(await page.locator('#draw-limit').inputValue(), '5')
+  assert.equal(await page.locator('#draw-limit input:checked').inputValue(), '5')
   await page.keyboard.press('Escape')
   await page.evaluate(() => {
     const prefix = 'mahjong5.test.pr-12.'
@@ -1122,8 +1157,8 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   assert.ok(again && again.y >= 0 && again.y + again.height <= 812)
   await page.click('#back')
   await page.click('#open-settings')
-  assert.equal(await limit.inputValue(), '5')
-  await limit.selectOption('10')
+  assert.equal(await limit.locator('input:checked').inputValue(), '5')
+  await limit.locator('input[value="10"]').check()
   await page.keyboard.press('Escape')
   await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '9')
@@ -1153,7 +1188,7 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   assert.equal(await page.locator('#home-achievements').textContent(), '0')
   await page.click('#open-settings')
-  assert.equal(await limit.inputValue(), '10')
+  assert.equal(await limit.locator('input:checked').inputValue(), '10')
 }))
 
 test('8 枚チャレンジの全目標、最後のツモでの選択、累計の復元をオフラインで確認する', () => fresh(async (context, page) => {
@@ -1195,7 +1230,7 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   await page.click('#open-settings')
   assert.ok(await page.locator('#hand-size-field').isHidden())
   assert.ok(await page.locator('#hand-size-field input').first().isDisabled())
-  await page.locator('#draw-limit').selectOption('all')
+  await page.locator('#draw-limit input[value="all"]').check()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#challenge-draw-limit').textContent(), '最後まで（33 回）')
   const yakuman = goals.at(-1)
@@ -1205,7 +1240,7 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   await page.click('#back')
   assert.deepEqual(await stats(), ['7', '7'])
   await page.click('#open-settings')
-  await page.locator('#draw-limit').selectOption('5')
+  await page.locator('#draw-limit input[value="5"]').check()
   await page.keyboard.press('Escape')
 
   await yakuman.click()
@@ -1255,7 +1290,7 @@ test('新規プロファイルでオフラインの40枚対局を開始し、36 
   await page.click('#open-settings')
   assert.equal(await honorTiles.count(), 0)
   assert.match(await pair.locator('img').getAttribute('src'), /\/assets\/ji7-/)
-  await page.getByRole('combobox', { name: '最大ツモ回数' }).selectOption('all')
+  await page.locator('#draw-limit input[value="all"]').check()
   await page.keyboard.press('Escape')
 
   await page.click('#play')
@@ -1264,7 +1299,7 @@ test('新規プロファイルでオフラインの40枚対局を開始し、36 
   await drawn.click()
   await page.click('#open-settings')
   assert.equal(await honorTiles.count(), 0)
-  assert.ok(await page.locator('#draw-limit').isDisabled())
+  assert.ok(await page.locator('#draw-limit input').first().isDisabled())
   assert.ok(await page.locator('#hand-size-field').isHidden())
   assert.ok(await page.locator('#hand-size-field input').first().isDisabled())
   await page.getByLabel('索子').check()
@@ -1538,9 +1573,9 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#home-tiles .tile').count(), 5)
   assert.deepEqual(await page.evaluate(() => window.tones), [])
   await page.locator('#open-settings').press('Enter')
-  const maxDraws = page.getByRole('combobox', { name: '最大ツモ回数' })
+  const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
   assert.ok(await maxDraws.isVisible())
-  await maxDraws.press('ArrowDown')
+  await maxDraws.getByRole('radio', { checked: true }).press('ArrowDown')
   await closeSettings(() => page.getByRole('button', { name: '閉じる' }).press('Enter'))
   assert.equal(await page.evaluate(() => document.activeElement.id), 'open-settings')
 
@@ -1549,7 +1584,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#remaining').textContent(), '9')
   await page.locator('#open-settings').press('Enter')
   assert.equal(await maxDraws.count(), 0)
-  assert.ok(await page.locator('#draw-limit').isDisabled())
+  assert.ok(await page.locator('#draw-limit input').first().isDisabled())
   await page.locator('#offline').waitFor({ state: 'visible' })
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
@@ -1571,7 +1606,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
   assert.equal(await page.locator('#home-wins').textContent(), '1')
   await page.locator('#open-settings').press('Enter')
-  await page.getByRole('combobox', { name: '最大ツモ回数' }).selectOption('5')
+  await page.locator('#draw-limit input[value="5"]').check()
   await closeSettings(() => page.keyboard.press('Escape'))
   await page.locator('#play').press('Enter')
   for (let count = 0; count < 4; count++) await page.locator('#hand button.drawn').click()
