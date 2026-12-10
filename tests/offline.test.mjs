@@ -167,6 +167,7 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   let requests = 0
   let blocked = false
   let pendingTag
+  const automaticEvents = []
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin === 'https://www.googletagmanager.com') {
@@ -174,7 +175,16 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
       assert.equal(url.searchParams.get('id'), measurementId)
       if (blocked) return route.abort()
       await pendingTag
-      return route.fulfill({ contentType: 'text/javascript', body: 'window.mockTagLoaded = true' })
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        window.mockTagLoaded = true
+        window.mockAutomaticEvent = () => window['ga-disable-${measurementId}']
+          ? Promise.resolve()
+          : fetch('https://www.google-analytics.com/g/collect?en=scroll', { mode: 'no-cors' })
+      ` })
+    }
+    if (url.origin === 'https://www.google-analytics.com') {
+      automaticEvents.push(url.searchParams.get('en'))
+      return route.fulfill({ status: 204 })
     }
     const file = route.request().resourceType() === 'document' ? 'index.html' : url.pathname.slice(base.length)
     const body = assets.get(file)
@@ -304,6 +314,85 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   assert.deepEqual((await events()).slice(0, 4), ['page_view', 'round_start', 'round_end', 'round_start'])
   assert.equal((await events()).filter(event => event === 'page_view').length, 1)
   assert.equal(requests, 3)
+
+  const analytics = page.getByRole('group', { name: 'アクセス解析' })
+  const on = analytics.getByRole('radio', { name: 'ON' })
+  const off = analytics.getByRole('radio', { name: 'OFF' })
+  await page.click('#open-settings')
+  assert.ok(await on.isChecked())
+  const remaining = await page.locator('#remaining').textContent()
+  await on.press('ArrowRight')
+  assert.ok(await off.isChecked())
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#remaining').textContent(), remaining)
+  await page.evaluate(() => window.mockAutomaticEvent())
+  await page.click('#back')
+  assert.equal((await events()).at(-1), 'round_start')
+  assert.deepEqual(automaticEvents, [])
+
+  await page.goto(deployed + production)
+  await page.click('#open-settings')
+  assert.ok(await off.isChecked())
+  assert.equal(requests, 3)
+  assert.deepEqual(await events(), [])
+
+  const delayed = Promise.withResolvers()
+  pendingTag = delayed.promise
+  try {
+    const requested = page.waitForRequest('https://www.googletagmanager.com/**')
+    await on.check()
+    await requested
+    await page.keyboard.press('Escape')
+    await page.click('#play')
+    await page.click('#open-settings')
+    await off.check()
+  } finally {
+    delayed.resolve()
+  }
+  await page.waitForFunction(() => window.mockTagLoaded)
+  await page.evaluate(() => window.mockAutomaticEvent())
+  assert.deepEqual(await events(), [])
+  assert.deepEqual(automaticEvents, [])
+  await context.setOffline(true)
+  await on.check()
+  assert.deepEqual(await events(), [])
+  await context.setOffline(false)
+  await page.waitForFunction(() => window.dataLayer.some(entry => entry[1] === 'page_view'))
+  await off.check()
+  await page.evaluate(() => window.mockAutomaticEvent())
+  assert.deepEqual(automaticEvents, [])
+  await on.check()
+  await page.evaluate(() => window.mockAutomaticEvent())
+  assert.deepEqual(automaticEvents, ['scroll'])
+  await page.keyboard.press('Escape')
+  await page.click('#back')
+  await page.click('#play')
+  assert.deepEqual(await events(), ['page_view', 'round_start'])
+  assert.equal(requests, 4)
+
+  assets = trackedPreview
+  base = preview
+  await page.goto(deployed + preview)
+  await page.click('#open-settings')
+  assert.ok(await on.isChecked())
+  await off.check()
+  await page.reload()
+  await page.click('#open-settings')
+  assert.ok(await off.isChecked())
+  assert.deepEqual(await page.evaluate(() => [
+    localStorage.getItem('mahjong5.analytics'),
+    localStorage.getItem('mahjong5.test.pr-12.analytics'),
+  ]), ['on', 'off'])
+  assert.deepEqual(await events(), [])
+  assert.equal(requests, 4)
+  assets = trackedProduction
+  base = production
+  await page.goto(deployed + production)
+  await page.waitForFunction(() => window.mockTagLoaded)
+  await page.click('#open-settings')
+  assert.ok(await on.isChecked())
+  assert.deepEqual(await events(), ['page_view'])
+  assert.equal(requests, 5)
 }, { serviceWorkers: 'block' }))
 
 test('役一覧を狭い画面から PC まで内部スクロールでき、設定とは同時に開かない', () => fresh(async (context, page) => {
@@ -834,8 +923,8 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
     assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), new RegExp(`/assets/${suit}`))
   }
   await page.locator('#draw-limit input[value="5"]').check()
-  await page.getByLabel('OFF', { exact: true }).check()
-  await page.getByLabel('ON', { exact: true }).check()
+  await page.locator('#sound').getByLabel('OFF', { exact: true }).check()
+  await page.locator('#sound').getByLabel('ON', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
   const tonesBefore = await page.evaluate(() => window.tones.length)
   await page.click('#play')
@@ -958,7 +1047,7 @@ test('PC 幅とスマートフォン幅で流局表示、待ち牌の変更、�
   assert.deepEqual(await waitTiles.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('aria-label'))), ['一筒', '四筒'])
   assert.match(await waitTiles.last().locator('img').getAttribute('src'), /\/assets\/pin4-/)
   assert.equal(await page.evaluate(() => window.tones.length), tonesBefore)
-  await page.getByLabel('OFF', { exact: true }).check()
+  await page.locator('#sound').getByLabel('OFF', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
 
   await page.setViewportSize({ width: 375, height: 812 })
@@ -987,7 +1076,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
       assert.deepEqual(await page.locator('#settings .settings-field > legend').allTextContents(),
-        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音'])
+        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', 'アクセス解析'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
       const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
@@ -1009,10 +1098,14 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
           const { left, width } = label.getBoundingClientRect()
           return { left, width }
         })))
-      const [handColumns, suitColumns, soundColumns] = columns
+      const [handColumns, suitColumns, soundColumns, analyticsColumns] = columns
       assert.equal(suitColumns.length, 3)
       assert.deepEqual(handColumns, suitColumns.slice(0, 2))
       assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
+      assert.deepEqual(analyticsColumns, soundColumns)
+      assert.deepEqual(await dialog.locator('.settings-analytics, .settings-footer').evaluateAll(sections =>
+        sections.map(section => getComputedStyle(section).borderTop)),
+      ['1px solid rgb(203, 210, 205)', '1px solid rgb(203, 210, 205)'])
       assert.ok(suitColumns.every(({ width }) => Math.abs(width - suitColumns[0].width) < .05))
       for (const [previous, next] of [[suitColumns[0], suitColumns[1]], [suitColumns[1], suitColumns[2]]]) {
         assert.ok(Math.abs(next.left - (previous.left + previous.width) - 4) < .05)
@@ -1081,7 +1174,7 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
     await page.click('#open-settings')
     assert.equal(await page.locator('#settings').getByText('字牌', { exact: true }).count(), 0)
     assert.ok(await page.getByLabel('筒子', { exact: true }).isChecked())
-    assert.ok(await page.getByLabel('OFF', { exact: true }).isChecked())
+    assert.ok(await page.locator('#sound').getByLabel('OFF', { exact: true }).isChecked())
     const limitLabel = saved === '32' || saved === 'all' ? '最後まで' : `${saved === 'invalid' ? 5 : saved} 回`
     assert.equal(await page.locator('#draw-limit label:has(:checked)').textContent(), limitLabel)
     await page.keyboard.press('Escape')
@@ -1355,7 +1448,7 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   })
   assert.deepEqual(boxes, { overlap: false, overflow: [] })
   await page.click('#open-settings')
-  await page.getByLabel('OFF', { exact: true }).check()
+  await page.locator('#sound').getByLabel('OFF', { exact: true }).check()
   await page.keyboard.press('Escape')
   const tones = await page.evaluate(() => window.tones.length)
   assert.ok(await page.locator('#win-cut-in').isVisible())
@@ -1737,6 +1830,10 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
     }
   })
   await prepare()
+  await page.click('#open-settings')
+  const analyticsOff = page.getByRole('group', { name: 'アクセス解析' }).getByRole('radio', { name: 'OFF' })
+  await analyticsOff.check()
+  await page.keyboard.press('Escape')
   const start = performance.now()
   await page.click('#play')
   t.diagnostic(`通常時のホームからプレイ開始まで ${Math.round(performance.now() - start)} ms`)
@@ -1781,6 +1878,9 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
   await waitStatus(page)
   t.diagnostic(`準備済みの更新をオフラインで適用してホーム表示まで ${Math.round(performance.now() - applyStart)} ms`)
   assert.equal(await page.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name), 'Mahjong5 Updated')
+  await page.click('#open-settings')
+  assert.ok(await analyticsOff.isChecked())
+  await page.keyboard.press('Escape')
   await page.click('#play')
   await page.click('#back')
   assert.equal(reloads, 1)

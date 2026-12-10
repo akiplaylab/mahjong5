@@ -1,10 +1,11 @@
 import './style.css'
-import { trackRound } from './analytics'
+import { isAnalyticsEnabled, setAnalyticsEnabled, trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
 import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimits, discard, drawLimits, eightTileYakuGuide, findWaits, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuide } from './game'
 import type { ChallengeGoal, DrawLimit, Group, HandSize, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
+import { read, save } from './storage'
 
 const hand = document.querySelector<HTMLDivElement>('#hand')!
 const discards = document.querySelector<HTMLDivElement>('#discards')!
@@ -55,18 +56,6 @@ const tileImages = import.meta.glob<string>('./tiles/*.svg', {
   eager: true, query: '?url', import: 'default',
 })
 const chunImage = tileImages['./tiles/ji7.svg']
-const storagePrefix = import.meta.env.MODE === 'pages-test'
-  ? `mahjong5.test.pr-${import.meta.env.VITE_TEST_PR || 'local'}.`
-  : 'mahjong5.'
-
-function read(key: string) {
-  try { return localStorage.getItem(storagePrefix + key) } catch { return null }
-}
-
-function save(key: string, value: string) {
-  try { localStorage.setItem(storagePrefix + key, value) } catch {}
-}
-
 function readCount(key: string) {
   const value = Number(read(key))
   return Number.isSafeInteger(value) && value >= 0 ? value : 0
@@ -559,6 +548,7 @@ renderSetting('sound', [true, false], soundOn, enabled => enabled ? 'ON' : 'OFF'
   if (soundOn) audio.prepare()
   else audio.mute()
 })
+renderSetting('analytics', [true, false], isAnalyticsEnabled(), enabled => enabled ? 'ON' : 'OFF', setAnalyticsEnabled)
 
 function updateRoundSettings() {
   handSizeField.hidden = handSizeField.disabled = home.hidden
