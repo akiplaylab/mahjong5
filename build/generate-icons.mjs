@@ -2,27 +2,28 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const original = await readFile(new URL('../assets/icon.svg', import.meta.url), 'utf8')
+const favicon = original.replace('<rect width="100" height="100" fill="#fff"/>', '<rect width="100" height="100" rx="12" fill="#fff"/>')
 const maskable = original.replace('id="pips"', 'id="pips" transform="translate(50 50) scale(.86) translate(-50 -50)"')
 const publicFile = name => new URL(`../public/${name}`, import.meta.url)
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 
 try {
   const page = await browser.newPage()
-  async function rasterize(svg, size) {
+  async function rasterize(svg, size, alpha = false) {
     const url = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
-    const png = await page.evaluate(async ({ url, size }) => {
+    const png = await page.evaluate(async ({ url, size, alpha }) => {
       const image = new Image(size, size)
       image.src = url
       await image.decode()
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
-      canvas.getContext('2d', { alpha: false }).drawImage(image, 0, 0, size, size)
+      canvas.getContext('2d', { alpha }).drawImage(image, 0, 0, size, size)
       return canvas.toDataURL('image/png').split(',')[1]
-    }, { url, size })
+    }, { url, size, alpha })
     return Buffer.from(png, 'base64')
   }
 
-  await writeFile(publicFile('favicon.svg'), original)
+  await writeFile(publicFile('favicon.svg'), favicon)
   for (const [name, size, svg] of [
     ['apple-touch-icon.png', 180, original],
     ['icon-192.png', 192, original],
@@ -39,7 +40,7 @@ try {
   const frames = []
   let offset = directory.length
   for (const [index, size] of sizes.entries()) {
-    const png = await rasterize(original, size)
+    const png = await rasterize(favicon, size, true)
     const entry = 6 + 16 * index
     directory[entry] = directory[entry + 1] = size
     directory.writeUInt16LE(1, entry + 4)
