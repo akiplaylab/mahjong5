@@ -17,7 +17,7 @@ npm run build
 npm run preview
 ```
 
-`npm test` は配牌・打牌・ツモ・和了・流局、待ち牌、チャレンジ、役一覧の例、効果音を検証します。`npm run build` は型を確認し、静的ファイルを `dist/` に出力します。
+`npm test` は配牌・打牌・ツモ・和了・流局、待ち牌、チャレンジ、役一覧の例、効果音、萬子 SVG の共通レイアウトを検証します。`npm run build` は型を確認し、静的ファイルを `dist/` に出力します。
 
 ```sh
 npx playwright install chromium
@@ -57,6 +57,8 @@ npm run preview -- --mode pages-test
 4. ホームに戻り、牌種・最大ツモ回数・効果音を変更して累計和了を控え、オフラインのまま再起動して設定と累計が復元されることを確認します。
 
 ## 素材の生成と管理
+
+萬子は [build/man-tiles.mjs](../build/man-tiles.mjs) を編集原本とし、共通の牌枠、漢数字と「萬」の配置、各グリフを定義します。`npm run generate:man-tiles` で `src/tiles/man1.svg` 〜 `man9.svg` を生成します。生成物は Git 管理対象外です。`npm run dev`、`npm run build`、`npm run build:test`、`npm run test:offline` の実行前にも自動生成します。直接 Vite を呼び出す場合は先に生成してください。編集中の原本を変更した場合は再生成してください。
 
 アプリアイコンは [assets/icon.svg](../assets/icon.svg) を編集し、Chromium または上記の Edge 設定で派生素材を生成します。
 
