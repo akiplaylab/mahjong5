@@ -2,8 +2,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const original = await readFile(new URL('../assets/icon.svg', import.meta.url), 'utf8')
-const favicon = original.replace('<rect width="100" height="100" fill="#fff"/>', '<rect width="100" height="100" rx="12" fill="#fff"/>')
-const maskable = original.replace('id="pips"', 'id="pips" transform="translate(50 50) scale(.86) translate(-50 -50)"')
+const square = original.replace(/(<rect\b[^>]*?)\s+rx="[^"]*"/, '$1')
+const maskable = square.replace('id="pips"', 'id="pips" transform="translate(50 50) scale(.86) translate(-50 -50)"')
 const publicFile = name => new URL(`../public/${name}`, import.meta.url)
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 
@@ -23,14 +23,14 @@ try {
     return Buffer.from(png, 'base64')
   }
 
-  await writeFile(publicFile('favicon.svg'), favicon)
-  for (const [name, size, svg] of [
-    ['apple-touch-icon.png', 180, original],
-    ['icon-192.png', 192, original],
-    ['icon-512.png', 512, original],
-    ['icon-maskable-512.png', 512, maskable],
+  await writeFile(publicFile('favicon.svg'), original)
+  for (const [name, size, svg, alpha] of [
+    ['apple-touch-icon.png', 180, square, false],
+    ['icon-192.png', 192, original, true],
+    ['icon-512.png', 512, original, true],
+    ['icon-maskable-512.png', 512, maskable, false],
   ]) {
-    await writeFile(publicFile(name), await rasterize(svg, size))
+    await writeFile(publicFile(name), await rasterize(svg, size, alpha))
   }
 
   const sizes = [16, 32]
@@ -40,7 +40,7 @@ try {
   const frames = []
   let offset = directory.length
   for (const [index, size] of sizes.entries()) {
-    const png = await rasterize(favicon, size, true)
+    const png = await rasterize(original, size, true)
     const entry = 6 + 16 * index
     directory[entry] = directory[entry + 1] = size
     directory.writeUInt16LE(1, entry + 4)
