@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { build } from 'vite'
 
 const production = '/mahjong5/'
@@ -14,7 +14,7 @@ const contentTypes = {
   png: 'image/png', ico: 'image/x-icon', webmanifest: 'application/manifest+json',
 }
 const ready = 'オフラインでも遊べます'
-let browser, server, origin, original, updated, originalPreview, updatedPreview
+let browser, server, origin, original, updated, third, originalPreview, updatedPreview, thirdPreview
 let previewFiles, productionFiles, failedAsset, holdAsset
 
 async function files(mode, publicDir) {
@@ -33,13 +33,19 @@ before(async () => {
     const manifestPath = join(updatedPublic, 'manifest.webmanifest')
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
     await writeFile(manifestPath, JSON.stringify({ ...manifest, name: 'Mahjong5 Updated' }))
+    process.env.VITE_BUILD_SHA = 'bcdef0123456789a'
     updated = await files('production', updatedPublic)
+    process.env.VITE_BUILD_SHA = 'cdef0123456789ab'
+    third = await files('production', updatedPublic)
   } finally {
     await rm(updatedPublic, { recursive: true, force: true })
   }
+  process.env.VITE_BUILD_SHA = 'abcdef0123456789'
   originalPreview = await files('pages-test')
   process.env.VITE_TEST_SHA = 'fedcba9876543210'
   updatedPreview = await files('pages-test')
+  process.env.VITE_TEST_SHA = '7654321fedcba987'
+  thirdPreview = await files('pages-test')
   process.env.VITE_TEST_SHA = '0123456789abcdef'
   server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, origin)
@@ -59,7 +65,11 @@ before(async () => {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   origin = `http://127.0.0.1:${server.address().port}`
-  browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+  const browserType = process.env.PLAYWRIGHT_BROWSER === 'webkit' ? webkit : chromium
+  browser = await browserType.launch({
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
+  })
 })
 
 after(async () => {
@@ -1963,7 +1973,18 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
     resolve()
     holdAsset = undefined
   }
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
+  // A waiting worker alone is not proof that this update's cache is ready.
+  // Confirm a verified, not-yet-active generation before disconnecting.
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (registration.waiting?.state !== 'installed') return false
+    for (const cacheName of await caches.keys()) {
+      if (!cacheName.startsWith(`mahjong5-offline:${registration.scope}:`)) continue
+      const marker = key => caches.match(new URL(`?offline-cache=${key}`, registration.scope), { cacheName })
+      if (await marker('verified') && !await marker('active')) return true
+    }
+    return false
+  })
   assert.ok(await page.locator('#game').isVisible())
   assert.equal(await page.locator('#offline-update').textContent(), '')
   await context.setOffline(true)
@@ -2056,6 +2077,133 @@ test('適用要求に応答がなければ操作を再開し、次のホーム�
   await waitStatus(page)
   assert.equal(await page.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name), 'Mahjong5 Updated')
   assert.equal(await page.locator('main[inert]').count(), 0)
+}))
+
+// Regression for #100: the page stays open across both automatic reloads.
+for (const base of [production, preview]) {
+  test(`連続更新: ${base} 登録取得と状態通知が停滞しても A → B → C を反映する`, () => fresh(async (context, page) => {
+    await page.goto(origin + base)
+    await waitStatus(page)
+    await page.reload()
+    await waitStatus(page)
+    await page.click('#play')
+
+    // Only the documents after automatic reload are affected.
+    await page.addInitScript(() => {
+      ServiceWorkerContainer.prototype.getRegistration = () => new Promise(() => {})
+      const state = Object.getOwnPropertyDescriptor(ServiceWorker.prototype, 'state').get
+      Object.defineProperty(ServiceWorker.prototype, 'state', {
+        get() {
+          const actual = state.call(this)
+          return actual === 'activated' ? 'activating' : actual
+        },
+      })
+    })
+
+    const versions = base === production
+      ? [[updated, 'bcdef01'], [third, 'cdef012']]
+      : [[updatedPreview, 'fedcba9'], [thirdPreview, '7654321']]
+    for (const [version, sha] of versions) {
+      if (base === production) productionFiles = version
+      else previewFiles = version
+      const reloaded = page.waitForEvent('load')
+      await page.click('#back')
+      await reloaded
+      await waitStatus(page)
+      assert.equal(await page.locator('#build-version span').first().textContent(), `バージョン ${sha}`)
+      assert.equal(await page.locator('main[inert]').count(), 0)
+      // Offline play remains available between and after the updates.
+      await context.setOffline(true)
+      await page.click('#play')
+      await page.click('#back')
+      await waitStatus(page)
+      await context.setOffline(false)
+      await page.click('#play')
+    }
+  }))
+}
+
+test('登録取得が完了しない初回準備は失敗となり、次のホームで再試行できる', () => fresh(async (context, page) => {
+  await page.addInitScript(() => {
+    const get = ServiceWorkerContainer.prototype.getRegistration
+    window.holdLookup = true
+    ServiceWorkerContainer.prototype.getRegistration = function (...args) {
+      return window.holdLookup ? new Promise(() => {}) : get.apply(this, args)
+    }
+    const timeout = window.setTimeout
+    window.setTimeout = (callback, delay, ...args) =>
+      timeout(callback, delay === 10000 ? 100 : delay, ...args)
+  })
+  await page.goto(origin + production)
+  await waitStatus(page, 'オフラインの準備に失敗しました')
+  assert.deepEqual(await page.evaluate(() => caches.keys()), [])
+  await page.click('#play')
+  await page.evaluate(() => { window.holdLookup = false })
+  await page.click('#back')
+  await waitStatus(page)
+}))
+
+test('更新確認が完了しなくても操作でき、次のホームで再確認できる', () => fresh(async (context, page) => {
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await page.addInitScript(() => {
+    const update = ServiceWorkerRegistration.prototype.update
+    window.updateCalls = 0
+    window.updateTimedOut = false
+    ServiceWorkerRegistration.prototype.update = function () {
+      return ++window.updateCalls === 1 ? new Promise(() => {}) : update.call(this)
+    }
+    const timeout = window.setTimeout
+    window.setTimeout = (callback, delay, ...args) =>
+      timeout(() => {
+        callback(...args)
+        if (delay === 10000) window.updateTimedOut = true
+      }, delay === 10000 ? 500 : delay)
+  })
+  await page.reload()
+  await waitStatus(page)
+  await page.waitForFunction(() => window.updateCalls === 1)
+  await page.click('#play')
+  await page.waitForFunction(() => window.updateTimedOut)
+  productionFiles = updated
+  const reloaded = page.waitForEvent('load')
+  await page.click('#back')
+  await reloaded
+  await waitStatus(page)
+  assert.equal(await page.locator('#build-version span').first().textContent(), 'バージョン bcdef01')
+}))
+
+test('状態通知が停滞しても検証済みキャッシュの根拠なしに準備完了としない', () => fresh(async (context, page) => {
+  await page.goto(origin + production)
+  await waitStatus(page)
+  const marker = await page.evaluate(async () => {
+    const [name] = await caches.keys()
+    const cache = await caches.open(name)
+    const marker = (await cache.keys()).find(key => key.url.endsWith('?offline-cache=verified')).url
+    await cache.delete(marker)
+    // Another generation's verified marker cannot establish readiness.
+    await (await caches.open(name + ':other')).put(marker, new Response())
+    return { name, marker }
+  })
+  await page.addInitScript(() => {
+    const state = Object.getOwnPropertyDescriptor(ServiceWorker.prototype, 'state').get
+    Object.defineProperty(ServiceWorker.prototype, 'state', {
+      get() { return state.call(this) === 'activated' ? 'activating' : state.call(this) },
+    })
+    const timeout = window.setTimeout
+    window.setTimeout = (callback, delay, ...args) =>
+      timeout(callback, delay === 45000 ? 500 : delay, ...args)
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await waitStatus(page, 'オフラインの準備に失敗しました')
+  await page.evaluate(async ({ name, marker }) => {
+    await (await caches.open(name)).put(marker, new Response())
+    await caches.delete(name + ':other')
+  }, marker)
+  await page.click('#open-settings')
+  await page.click('#offline-retry')
+  await waitStatus(page)
 }))
 
 test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.env.WIN_SCREENSHOTS }, () => fresh(async (context, page) => {
