@@ -619,6 +619,30 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
     }, selectors), { outside: [], ...page.viewportSize() })
   }
 
+  async function assertHandPosition(action) {
+    await assertControlsFit(['.top-title', '.top-actions', '#game .stats', '#discards .tile', '#hand .tile', ...(action ? [action] : [])])
+    const layout = await page.evaluate(action => {
+      const board = document.querySelector('.play-area').getBoundingClientRect()
+      const hand = document.querySelector('#hand').getBoundingClientRect()
+      const tiles = [...document.querySelectorAll('#hand .tile')].map(tile => tile.getBoundingClientRect())
+      const left = Math.min(...tiles.map(tile => tile.left))
+      const right = Math.max(...tiles.map(tile => tile.right))
+      const header = ['.top-title', '#game .stats', '.top-actions'].map(selector => document.querySelector(selector).getBoundingClientRect())
+      return {
+        centerOffset: (left + right) / 2 - innerWidth / 2,
+        bottomOffset: board.bottom - hand.bottom,
+        handTop: hand.top,
+        headerFits: header[0].right <= header[1].left && header[1].right <= header[2].left,
+        actionAbove: !action || document.querySelector(action).getBoundingClientRect().bottom <= hand.top,
+      }
+    }, action)
+    assert.ok(Math.abs(layout.centerOffset) < 2, '手牌が画面中央にある')
+    assert.ok(layout.bottomOffset >= 0 && layout.bottomOffset <= 8, '手牌が盤面の最下部にある')
+    assert.ok(layout.headerFits, 'タイトル・記録・設定が重ならない')
+    assert.ok(layout.actionAbove, '操作ボタンが手牌の上にある')
+    return layout.handTop
+  }
+
   for (const [size, draws] of [[5, 36], [8, 33]]) {
     await selectHandSize(page, size)
     await page.click('#open-settings')
@@ -642,24 +666,31 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
     await page.setViewportSize({ width: 812, height: 280 })
     assert.deepEqual(await hand.evaluateAll(tiles => tiles.map(tile => tile.dataset.id)), ids)
     assert.equal(await page.locator('#remaining').textContent(), remaining)
-    await assertControlsFit(['#hand .tile', '#back', '#open-settings', '#open-yaku'])
+    const initial = []
+    for (const [width, height] of viewports) {
+      await page.setViewportSize({ width, height })
+      initial.push(await assertHandPosition())
+    }
     for (let draw = 0; draw < draws; draw++) await drawn.press('Enter')
     assert.equal(await page.locator('#discards .tile').count(), draws)
     assert.match(await page.locator('#status').textContent(), /流局/)
-    for (const [width, height] of viewports) {
+    for (const [index, [width, height]] of viewports.entries()) {
       await page.setViewportSize({ width, height })
       await assertPlayFits(page, '#again')
-      await assertControlsFit(['#hand .tile', '#again'])
+      assert.ok(Math.abs(await assertHandPosition('#again') - initial[index]) < 2, '流局で手牌の高さを変えない')
     }
     await page.click('#back')
 
     await page.click('#open-challenge')
     await page.locator('[data-goal="yakuman"]').click()
+    const challengeInitial = await assertHandPosition()
     await drawn.press('Enter')
     await assertPlayFits(page, '#accept-win')
+    assert.ok(Math.abs(await assertHandPosition('#accept-win') - challengeInitial) < 2, '和了候補で手牌の高さを変えない')
     await page.click('#accept-win')
     await assertPlayFits(page, '#again')
     await assertControlsFit(['#hand .tile', '#again', '#result', '#legend'])
+    assert.ok(Math.abs(await assertHandPosition('#again') - challengeInitial) < 2, '和了で手牌の高さを変えない')
     await page.click('#back')
     await page.click('#back')
   }
