@@ -599,6 +599,103 @@ test('PR プレビューの役一覧はオフラインで牌種と対局状態�
   await checkGuide('sou')
 }))
 
+test('横向きスマートフォンで開始・目標選択・流局・和了操作が収まる', () => fresh(async (context, page) => {
+  await useWalls(context, [
+    [0, 8, 20, 32, 4], [0, 1, 4, 8, 20, 2],
+    [0, 1, 12, 13, 24, 25, 32, 4], [0, 1, 2, 32, 33, 34, 36, 16, 37],
+  ])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 812, height: 375 })
+  await page.goto(origin + preview)
+  const viewports = [[812, 375], [568, 320], [812, 280]]
+
+  async function assertControlsFit(selectors) {
+    assert.deepEqual(await page.evaluate(selectors => {
+      const outside = selectors.filter(selector => [...document.querySelectorAll(selector)].some(element => {
+        const { top, bottom, left, right } = element.getBoundingClientRect()
+        return top < 0 || bottom > innerHeight || left < 0 || right > innerWidth
+      }))
+      return { outside, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }
+    }, selectors), { outside: [], ...page.viewportSize() })
+  }
+
+  async function assertHandPosition(action) {
+    await assertControlsFit(['.top-title', '.top-actions', '#game .stats', '#discards .tile', '#hand .tile', ...(action ? [action] : [])])
+    const layout = await page.evaluate(action => {
+      const board = document.querySelector('.play-area').getBoundingClientRect()
+      const hand = document.querySelector('#hand').getBoundingClientRect()
+      const tiles = [...document.querySelectorAll('#hand .tile')].map(tile => tile.getBoundingClientRect())
+      const left = Math.min(...tiles.map(tile => tile.left))
+      const right = Math.max(...tiles.map(tile => tile.right))
+      const header = ['.top-title', '#game .stats', '.top-actions'].map(selector => document.querySelector(selector).getBoundingClientRect())
+      return {
+        centerOffset: (left + right) / 2 - innerWidth / 2,
+        bottomOffset: board.bottom - hand.bottom,
+        handTop: hand.top,
+        headerFits: header[0].right <= header[1].left && header[1].right <= header[2].left,
+        actionAbove: !action || document.querySelector(action).getBoundingClientRect().bottom <= hand.top,
+      }
+    }, action)
+    assert.ok(Math.abs(layout.centerOffset) < 2, '手牌が画面中央にある')
+    assert.ok(layout.bottomOffset >= 0 && layout.bottomOffset <= 8, '手牌が盤面の最下部にある')
+    assert.ok(layout.headerFits, 'タイトル・記録・設定が重ならない')
+    assert.ok(layout.actionAbove, '操作ボタンが手牌の上にある')
+    return layout.handTop
+  }
+
+  for (const [size, draws] of [[5, 36], [8, 33]]) {
+    await selectHandSize(page, size)
+    await page.click('#open-settings')
+    await page.locator('#draw-limit input[value="all"]').check()
+    await page.keyboard.press('Escape')
+    for (const [width, height] of viewports) {
+      await page.setViewportSize({ width, height })
+      await assertControlsFit(['.top button:not([hidden])', '#home-tiles .tile', '#home .primary-button'])
+      await page.click('#open-challenge')
+      await assertControlsFit(['.top button:not([hidden])', '#challenge-goals button'])
+      await page.click('#back')
+    }
+
+    await page.click('#play')
+    const drawn = page.locator('#hand button.drawn')
+    const hand = page.locator('#hand .tile')
+    const ids = await hand.evaluateAll(tiles => tiles.map(tile => tile.dataset.id))
+    assert.equal(ids.length, size)
+    const remaining = await page.locator('#remaining').textContent()
+    await page.setViewportSize({ width: 375, height: 630 })
+    await page.setViewportSize({ width: 812, height: 280 })
+    assert.deepEqual(await hand.evaluateAll(tiles => tiles.map(tile => tile.dataset.id)), ids)
+    assert.equal(await page.locator('#remaining').textContent(), remaining)
+    const initial = []
+    for (const [width, height] of viewports) {
+      await page.setViewportSize({ width, height })
+      initial.push(await assertHandPosition())
+    }
+    for (let draw = 0; draw < draws; draw++) await drawn.press('Enter')
+    assert.equal(await page.locator('#discards .tile').count(), draws)
+    assert.match(await page.locator('#status').textContent(), /流局/)
+    for (const [index, [width, height]] of viewports.entries()) {
+      await page.setViewportSize({ width, height })
+      await assertPlayFits(page, '#again')
+      assert.ok(Math.abs(await assertHandPosition('#again') - initial[index]) < 2, '流局で手牌の高さを変えない')
+    }
+    await page.click('#back')
+
+    await page.click('#open-challenge')
+    await page.locator('[data-goal="yakuman"]').click()
+    const challengeInitial = await assertHandPosition()
+    await drawn.press('Enter')
+    await assertPlayFits(page, '#accept-win')
+    assert.ok(Math.abs(await assertHandPosition('#accept-win') - challengeInitial) < 2, '和了候補で手牌の高さを変えない')
+    await page.click('#accept-win')
+    await assertPlayFits(page, '#again')
+    await assertControlsFit(['#hand .tile', '#again', '#result', '#legend'])
+    assert.ok(Math.abs(await assertHandPosition('#again') - challengeInitial) < 2, '和了で手牌の高さを変えない')
+    await page.click('#back')
+    await page.click('#back')
+  }
+}))
+
 test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', () => fresh(async (context, page) => {
   const limits = [[5, 5], [10, 10], [15, 15], [20, 20], ['all', 36]]
   await useWalls(context, Array.from({ length: limits.length * 2 }, () => [0, 8, 20, 32, 4]))
