@@ -599,6 +599,59 @@ test('PR プレビューの役一覧はオフラインで牌種と対局状態�
   await checkGuide('sou')
 }))
 
+test('縦向きスマートフォンは画面全体を使い、回転しても対局を維持する', () => fresh(async (context, page) => {
+  await useWalls(context, [[0, 8, 20, 32, 4], [0, 4, 8, 12, 16, 20, 24, 32]])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origin + preview)
+
+  async function assertFullScreen() {
+    const { width, height } = page.viewportSize()
+    assert.deepEqual(await page.evaluate(() => {
+      const rect = document.querySelector('.table').getBoundingClientRect()
+      return [rect.x, rect.y, rect.width, rect.height, document.documentElement.scrollWidth, document.documentElement.scrollHeight]
+    }), [0, 0, width, height, width, height])
+  }
+
+  for (const size of [5, 8]) {
+    await selectHandSize(page, size)
+    await assertFullScreen()
+    await page.click('#open-challenge')
+    await assertFullScreen()
+    await page.click('#back')
+    await page.click('#play')
+    const hand = page.locator('#hand .tile')
+    const tileIds = await hand.evaluateAll(tiles => tiles.map(tile => tile.dataset.id))
+    const remaining = await page.locator('#remaining').textContent()
+    assert.equal(tileIds.length, size)
+
+    for (const [width, height] of [[320, 568], [375, 630], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await assertFullScreen()
+      await assertPlayFits(page)
+      const board = await page.locator('.play-area').boundingBox()
+      assert.equal(board.x, 0)
+      assert.equal(board.width, width)
+      assert.ok(Math.abs(board.y + board.height - height) < 1)
+      assert.ok(await page.locator('#hand .tile').evaluateAll(elements => elements.every(element => {
+        const { left, right } = element.getBoundingClientRect()
+        return left >= 0 && right <= innerWidth
+      })))
+    }
+    for (const [width, height] of [[844, 390], [768, 1024], [1280, 800]]) {
+      await page.setViewportSize({ width, height })
+      const table = await page.locator('.table').boundingBox()
+      assert.ok(table.x > 0 && table.width <= 720)
+      assert.deepEqual(await hand.evaluateAll(tiles => tiles.map(tile => tile.dataset.id)), tileIds)
+      assert.equal(await page.locator('#remaining').textContent(), remaining)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await assertFullScreen()
+    await assertPlayFits(page)
+    await page.click('#back')
+  }
+}))
+
 test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', () => fresh(async (context, page) => {
   const limits = [[5, 5], [10, 10], [15, 15], [20, 20], ['all', 36]]
   await useWalls(context, Array.from({ length: limits.length * 2 }, () => [0, 8, 20, 32, 4]))

@@ -623,6 +623,29 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
     grid-template-columns: repeat(9, minmax(0, 33px));
   }
 }
+@media (max-width: 520px) and (orientation: portrait) {
+  body, body:has(#game:not([hidden])) {
+    padding: 0;
+  }
+  .table {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+    border-radius: 0;
+  }
+  .table:has(#game:not([hidden])) {
+    block-size: 100dvh;
+  }
+  #home {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .play-area {
+    border-radius: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .win-effects, .win-effects::before, .win-cut-in-text { animation: none; }
   .win-effects::after, .win-particles { display: none; }
