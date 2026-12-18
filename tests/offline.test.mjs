@@ -1973,7 +1973,18 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
     resolve()
     holdAsset = undefined
   }
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
+  // A waiting worker alone is not proof that this update's cache is ready.
+  // Confirm a verified, not-yet-active generation before disconnecting.
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (registration.waiting?.state !== 'installed') return false
+    for (const cacheName of await caches.keys()) {
+      if (!cacheName.startsWith(`mahjong5-offline:${registration.scope}:`)) continue
+      const marker = key => caches.match(new URL(`?offline-cache=${key}`, registration.scope), { cacheName })
+      if (await marker('verified') && !await marker('active')) return true
+    }
+    return false
+  })
   assert.ok(await page.locator('#game').isVisible())
   assert.equal(await page.locator('#offline-update').textContent(), '')
   await context.setOffline(true)
@@ -2170,6 +2181,8 @@ test('状態通知が停滞しても検証済みキャッシュの根拠なし�
     const cache = await caches.open(name)
     const marker = (await cache.keys()).find(key => key.url.endsWith('?offline-cache=verified')).url
     await cache.delete(marker)
+    // Another generation's verified marker cannot establish readiness.
+    await (await caches.open(name + ':other')).put(marker, new Response())
     return { name, marker }
   })
   await page.addInitScript(() => {
@@ -2186,6 +2199,7 @@ test('状態通知が停滞しても検証済みキャッシュの根拠なし�
   await waitStatus(page, 'オフラインの準備に失敗しました')
   await page.evaluate(async ({ name, marker }) => {
     await (await caches.open(name)).put(marker, new Response())
+    await caches.delete(name + ':other')
   }, marker)
   await page.click('#open-settings')
   await page.click('#offline-retry')

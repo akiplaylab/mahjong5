@@ -53,17 +53,9 @@ async function soleClient(source) {
 self.addEventListener('message', event => {
   const type = event.data?.type
   const port = event.ports[0]
-  if (!port || !event.source || !inScope(event.source)) return
-  if (type === 'check-offline') {
-    event.waitUntil((async () => {
-      const markers = await Promise.all([verified, active].map(key => caches.match(key, { cacheName })))
-      port.postMessage(markers.every(Boolean))
-    })().catch(() => port.postMessage(false)))
-    return
-  }
-  if (type !== 'check-update' && type !== 'apply-update') return
+  if (!port || !event.source || (type !== 'check-update' && type !== 'apply-update')) return
   event.waitUntil((async () => {
-    if (!self.registration.waiting || activationRequested) return port.postMessage(false)
+    if (!self.registration.waiting || activationRequested || !inScope(event.source)) return port.postMessage(false)
     if (type === 'check-update') return port.postMessage(await soleClient(event.source))
 
     activationRequested = true

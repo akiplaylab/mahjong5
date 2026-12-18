@@ -12,10 +12,7 @@ export function prepareOffline(canUpdate: () => boolean) {
   const scope = new URL(base, location.href).href
   const scriptURL = new URL(base + 'service-worker.js', location.href).href
   let registration: ServiceWorkerRegistration | undefined
-  let preparing = false
   let preparationTimer: number | undefined
-  const observed = new WeakSet<EventTarget>()
-  let probed: ServiceWorker | undefined
   let checking = false
   let checkDue = true
   let applying = false
@@ -33,10 +30,7 @@ export function prepareOffline(canUpdate: () => boolean) {
 
   function show(state: keyof typeof messages) {
     preparation = state
-    if (state !== 'preparing') {
-      clearTimeout(preparationTimer)
-      preparationTimer = undefined
-    }
+    if (state !== 'preparing') clearTimeout(preparationTimer)
     readyIcon.toggleAttribute('hidden', state !== 'ready')
     status.textContent = messages[state]
     retry.hidden = state !== 'failed'
@@ -127,57 +121,25 @@ export function prepareOffline(canUpdate: () => boolean) {
     }
   }
 
-  // Bound API calls independently of installation (which runs in the worker).
-  async function bounded<T>(operation: Promise<T>): Promise<T> {
-    let timer: number | undefined
-    try {
-      return await Promise.race([
-        operation,
-        new Promise<never>((_, reject) => {
-          timer = window.setTimeout(() => reject(new Error('Service Worker request timed out')), 10000)
-        }),
-      ])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  function observe(target: EventTarget | null | undefined, event: string) {
-    if (!target || observed.has(target)) return
-    observed.add(target)
-    target.addEventListener(event, inspect)
-  }
-
   function inspect() {
     const next = workers.controller
     if (controller && next && next !== controller) reload = true
     controller = next
 
-    observe(registration, 'updatefound')
-    observe(registration?.installing, 'statechange')
-    observe(registration?.waiting, 'statechange')
-    observe(registration?.active, 'statechange')
+    registration?.addEventListener('updatefound', inspect)
+    for (const worker of [registration?.installing, registration?.waiting, registration?.active]) {
+      worker?.addEventListener('statechange', inspect)
+    }
 
     if (preparation !== 'ready') {
-      // An activated worker has completed the verified-cache installation.
-      // A controlling worker from another scope (e.g. a parent preview)
-      // cannot establish readiness for this app.
-      const controlling = next?.scriptURL === scriptURL ? next : undefined
-      const active = registration?.active
-      if (active?.state === 'activated' || controlling?.state === 'activated') {
-        show('ready')
-      } else {
-        const worker = active ?? controlling
-        if (worker && worker !== probed) {
-          probed = worker
-          // Some clients may not observe the final worker state transition.
-          // Ask the active worker for proof of its verified, active cache.
-          void request(worker, 'check-offline').then(verified => {
-            if (verified && (registration?.active === worker || workers.controller === worker)) show('ready')
-          })
-        } else if (!preparing && registration && !worker && !registration.installing && !registration.waiting) {
-          show('failed')
-        }
+      // Initial installation must finish activation. After navigation, the
+      // matching controller also identifies the worker if its state is stale.
+      if (registration?.active?.state === 'activated' || next?.scriptURL === scriptURL) {
+        void hasOfflineCache().then(available => {
+          if (available && preparation !== 'ready') show('ready')
+        }).catch(() => {})
+      } else if (!checking && registration && !registration.active && !registration.installing && !registration.waiting) {
+        show('failed')
       }
     }
 
@@ -187,76 +149,90 @@ export function prepareOffline(canUpdate: () => boolean) {
 
   workers.addEventListener('controllerchange', inspect)
 
+  function bounded<T>(operation: Promise<T>): Promise<T> {
+    let timer: number
+    return Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(reject, 10000)
+      }),
+    ]).finally(() => clearTimeout(timer))
+  }
+
+  async function hasOfflineCache() {
+    // Use the existing installation and activation markers from the same
+    // scoped cache, without depending on an additional worker message.
+    for (const cacheName of await caches.keys()) {
+      if (!cacheName.startsWith(`mahjong5-offline:${scope}:`)) continue
+      const markers = await Promise.all(['verified', 'active'].map(key =>
+        caches.match(new URL(`?offline-cache=${key}`, scope).href, { cacheName })))
+      if (markers.every(Boolean)) return true
+    }
+    return false
+  }
+
   async function check() {
-    if (!registration || !checkDue || !safe() || checking) return
-    checkDue = false
-    if (!navigator.onLine || registration.installing) return
+    const needsPreparation = preparation === 'failed' || (!registration && (navigator.onLine || preparation !== 'ready'))
+    if (checking || (!needsPreparation && (!registration || !checkDue || !safe()))) return
     checking = true
     try {
+      if (needsPreparation) await prepare()
+      if (!registration || !checkDue || !safe()) return
+      checkDue = false
+      if (!navigator.onLine || registration.installing) return
       await bounded(registration.update())
     } catch {
     } finally {
       checking = false
       inspect()
-      if (checkDue) void check()
+      if (registration && checkDue && safe()) void check()
     }
   }
 
   async function prepare() {
-    if (preparing) return
-    preparing = true
-    probed = undefined
     if (preparation !== 'ready') {
       show('preparing')
       clearTimeout(preparationTimer)
-      // Installation itself may take longer than a registration API call.
       preparationTimer = window.setTimeout(() => {
+        show('failed')
         inspect()
-        if (preparation === 'preparing') show('failed')
       }, 45000)
     }
-    // A controlling worker can establish readiness before lookup completes.
     inspect()
     try {
-      const found = await bounded(workers.getRegistration(scope))
+      const found = await bounded(Promise.race([workers.getRegistration(scope), scopedReady]))
       if (found?.scope === scope) registration = found
       if (!registration || (!registration.active && !registration.installing && !registration.waiting)) {
         if (!navigator.onLine) throw new Error('Offline worker is unavailable')
         checkDue = false
-        const registered = await bounded(workers.register(base + 'service-worker.js', { scope: base, updateViaCache: 'none' }))
-        if (registered.scope !== scope) throw new Error('Unexpected worker scope')
-        registration = registered
+        registration = await bounded(workers.register(base + 'service-worker.js', { scope: base, updateViaCache: 'none' }))
       }
     } catch {
       if (preparation !== 'ready') show('failed')
-    } finally {
-      preparing = false
-      inspect()
-      void check()
+      checkDue = false
     }
+    inspect()
   }
 
-  // ready is an independent notification path if getRegistration or a
-  // statechange notification is delayed. It can resolve for an ancestor scope.
-  void workers.ready.then(current => {
-    if (current.scope !== scope) return
+  // ready can resolve for a parent scope. Only this app's registration is usable.
+  const scopedReady = workers.ready.then(current => {
+    if (current.scope !== scope) return new Promise<never>(() => {})
     registration = current
     inspect()
-    void check()
+    return current
   })
 
   function resume() {
     inspect()
-    if (!preparing && (preparation === 'failed' || (!registration && navigator.onLine))) void prepare()
     void check()
   }
 
-  retry.addEventListener('click', prepare)
+  retry.addEventListener('click', check)
   window.addEventListener('online', () => {
-    if (preparation === 'failed' || !registration) void prepare()
+    if (preparation === 'failed' || !registration) void check()
   })
   document.addEventListener('visibilitychange', resume)
-  void prepare()
+  void check()
 
   return {
     enterHome() {
