@@ -83,9 +83,8 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: var(--on-green-mute
   margin: clamp(28px, 7vw, 56px) var(--table-padding) 24px;
 }
 .home-tiles .tile { width: min(16%, 72px); }
-.home-tiles .tile:nth-child(4) { margin-inline-start: clamp(4px, 2vw, 16px); }
-.home-tiles.eight-tiles .tile { width: min(10.5%, 60px); }
-.home-tiles.eight-tiles .tile:nth-child(7) { margin-inline-start: clamp(4px, 2vw, 16px); }
+.home-tiles .tile:nth-child(3n + 1):not(:first-child) { margin-inline-start: clamp(4px, 2vw, 16px); }
+.wide-hand .home-tiles .tile { width: min(calc(84% / var(--hand-size)), 60px); }
 #home .primary-button { min-width: min(200px, 100%); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-inline: var(--table-padding); }
 .challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -152,8 +151,8 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   margin: 7px 0;
 }
 .yaku-drawn { display: block; margin-inline-start: 12px; }
-.eight-tiles .yaku-tiles { grid-template-columns: repeat(7, minmax(0, 42px)) minmax(0, 50px); }
-.eight-tiles .yaku-drawn { margin-inline-start: 8px; }
+.wide-hand .yaku-tiles { grid-template-columns: repeat(calc(var(--hand-size) - 1), minmax(0, 42px)) minmax(0, 50px); }
+.wide-hand .yaku-drawn { margin-inline-start: 8px; }
 .yaku-tiles .tile { display: block; width: 100%; }
 .yaku-also { font-size: .875rem; color: var(--ink-muted); }
 #settings {
@@ -356,9 +355,14 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   .hand button:hover { translate: 0 -5px; filter: brightness(1.09); }
 }
 .hand .drawn { margin-inline-start: clamp(4px, 1.5vw, 13px); }
-.hand.eight-tiles { gap: clamp(2px, .65vw, 6px); }
-.hand.eight-tiles .tile { width: min(calc((100% - 7 * clamp(2px, .65vw, 6px) - 8px) / 8), 72px); }
-.hand.eight-tiles .drawn { margin-inline-start: 8px; }
+.wide-hand .hand { --hand-gap: clamp(2px, .65vw, 6px); gap: var(--hand-gap); }
+.wide-hand .hand .tile {
+  width: min(calc((100% - (var(--hand-size) - 1) * var(--hand-gap) - 8px) / var(--hand-size)), var(--hand-max, 72px));
+}
+.wide-hand .hand .drawn { margin-inline-start: 8px; }
+body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
+.table[data-hand-size="11"] :is(.play-area, .player) { grid-template-columns: minmax(0, 1fr); }
+.table[data-hand-size="11"] .waits, .table[data-hand-size="11"] .wait-tiles { flex-wrap: wrap; }
 .hand .tile {
   animation: var(--arrival, none), var(--pair, none), var(--meld, none);
 }
@@ -622,6 +626,46 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   .discards {
     grid-template-columns: repeat(9, minmax(0, 33px));
   }
+}
+/* Keep the longer hand in one row and near the bottom, even on short phones. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) {
+  body:has(.table[data-hand-size="11"]), body:has(.table[data-hand-size="11"] #game:not([hidden])) {
+    padding: 4px 12px;
+    --play-inset: 4px;
+  }
+  .table[data-hand-size="11"] {
+    --table-padding: 8px;
+    --hand-max: clamp(33px, calc((100dvh - 238px) * .75), 60px);
+    padding-top: 0;
+  }
+  .table[data-hand-size="11"] h1 { font-size: 1.5rem; }
+  .table[data-hand-size="11"] .home-tiles { margin-block: 8px; }
+  .table[data-hand-size="11"] .home-tiles .tile { max-width: var(--hand-max); }
+  .table[data-hand-size="11"] .stats { margin-top: 4px; padding-bottom: 4px; }
+  .table[data-hand-size="11"] #challenge { padding-block: 4px; }
+  .table[data-hand-size="11"] #challenge p { margin-block: 4px; }
+  .table[data-hand-size="11"] .challenge-goals { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .table[data-hand-size="11"] .challenge-goals [data-goal="yakuman"] { grid-column: span 2; }
+  .table[data-hand-size="11"] #challenge-goal { margin-bottom: 4px; }
+  .table[data-hand-size="11"] .play-area { padding-block: 4px; row-gap: 4px; }
+  .table[data-hand-size="11"] .discards {
+    grid-template-columns: repeat(15, minmax(0, 18px));
+    margin-top: 2px;
+    gap: 2px;
+  }
+  .table[data-hand-size="11"] .player {
+    grid-template-rows: auto auto auto minmax(44px, auto);
+    row-gap: 2px;
+  }
+  .table[data-hand-size="11"] .player-head { min-height: 20px; }
+}
+@media (orientation: landscape) and (max-height: 300px) and (max-width: 1000px) {
+  .table[data-hand-size="11"] .tray { display: flex; align-items: flex-start; gap: 6px; }
+  .table[data-hand-size="11"] .tray h2 { flex: none; }
+  .table[data-hand-size="11"] .discards { flex: 1; grid-template-columns: repeat(30, minmax(0, 18px)); }
+  .table[data-hand-size="11"] .player { grid-template-rows: auto auto minmax(44px, auto); }
+  .table[data-hand-size="11"] .player .primary-button { grid-row: 3; }
+  .table[data-hand-size="11"] .legend { grid-row: 3; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .win-effects, .win-effects::before, .win-cut-in-text { animation: none; }
