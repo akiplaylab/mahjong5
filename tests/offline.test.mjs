@@ -1025,7 +1025,10 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
           const { left, width } = label.getBoundingClientRect()
           return { left, width }
         })))
-      const [handColumns, suitColumns, soundColumns, analyticsColumns, experimentalColumns] = columns
+      const [handColumns, autoWinColumns, suitColumns, soundColumns, analyticsColumns, experimentalColumns] = columns
+      assert.deepEqual(autoWinColumns, soundColumns)
+      const heights = id => page.locator(`#${id} label`).evaluateAll(labels => labels.map(label => label.offsetHeight))
+      assert.deepEqual(await heights('auto-win'), await heights('sound'))
       assert.equal(suitColumns.length, 3)
       assert.deepEqual(handColumns, suitColumns.slice(0, 2))
       assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
