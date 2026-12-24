@@ -239,6 +239,7 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   assert.match(await page.locator('#status').textContent(), /ツモ/)
   await page.click('#back')
   await page.click('#open-settings')
+  await enableExperimental(page)
   await page.locator('#auto-win input[value="false"]').check()
   await page.keyboard.press('Escape')
   await page.click('#play')
@@ -593,6 +594,7 @@ test('PR プレビューの役一覧はオフラインで牌種と対局状態�
   await checkGuide('sou')
   await page.click('#back')
   await page.click('#open-settings')
+  await enableExperimental(page)
   await page.locator('#auto-win input[value="false"]').check()
   await page.keyboard.press('Escape')
   await page.click('#play')
@@ -658,6 +660,7 @@ test('横向きスマートフォンで開始・流局・和了操作が収ま�
   for (const [size, draws] of [[5, 36], [8, 33]]) {
     await selectHandSize(page, size)
     await page.click('#open-settings')
+    await enableExperimental(page)
     await page.locator('#draw-limit input[value="all"]').check()
     await page.keyboard.press('Escape')
     for (const [width, height] of viewports) {
@@ -726,6 +729,7 @@ test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', 
   await page.goto(origin + preview)
   for (const [limit, draws] of limits) {
     await page.click('#open-settings')
+    await enableExperimental(page)
     await page.locator(`#draw-limit input[value="${limit}"]`).check()
     await page.keyboard.press('Escape')
     await page.click('#play')
@@ -839,7 +843,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
     await page.getByLabel(label).check()
     assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), new RegExp(`/assets/${suit}`))
   }
-  await page.locator('#draw-limit input[value="5"]').check()
+  assert.ok(await page.locator('#draw-limit-field').isHidden())
   await page.locator('#sound').getByLabel('OFF', { exact: true }).check()
   await page.locator('#sound').getByLabel('ON', { exact: true }).check()
   await page.getByRole('button', { name: '閉じる' }).click()
@@ -1002,16 +1006,20 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       const settings = page.locator('#open-settings')
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
+      assert.ok(await maxDraws.isHidden())
+      assert.ok(await page.locator('#auto-win-field').isHidden())
+      const close = page.getByRole('button', { name: '閉じる' })
+      assert.ok(await close.evaluate(button => button === document.activeElement))
+      await enableExperimental(page)
       assert.deepEqual(await page.locator('#game-settings .settings-field > legend').allTextContents(),
         ['手牌の枚数', '最大ツモ回数', '自動和了', '牌の種類', '効果音', 'アクセス解析', '実験的な機能'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
       const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
-      assert.equal(await sizes.getByRole('radio').count(), 2)
+      assert.equal(await sizes.getByRole('radio').count(), 3)
       assert.ok(await five.isChecked())
       const [first, second] = await Promise.all([five.boundingBox(), eight.boundingBox()])
       assert.ok(first.x + first.width < second.x && first.y === second.y)
-      const close = page.getByRole('button', { name: '閉じる' })
       const dialog = page.getByRole('dialog', { name: '設定' })
       assert.ok(await close.evaluate(button => button.offsetWidth >= 44 && button.offsetHeight >= 44))
       assert.ok(await dialog.evaluate(element => element.scrollWidth === element.clientWidth))
@@ -1030,7 +1038,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       const heights = id => page.locator(`#${id} label`).evaluateAll(labels => labels.map(label => label.offsetHeight))
       assert.deepEqual(await heights('auto-win'), await heights('sound'))
       assert.equal(suitColumns.length, 3)
-      assert.deepEqual(handColumns, suitColumns.slice(0, 2))
+      assert.deepEqual(handColumns, suitColumns)
       assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
       assert.deepEqual(analyticsColumns, soundColumns)
       assert.deepEqual(experimentalColumns, soundColumns)
@@ -1053,7 +1061,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
         ['rgb(229, 239, 232)', 'rgb(1, 73, 28)', 'rgb(86, 134, 106)', '650'])
       assert.deepEqual(await palette(drawOption('10 回')),
         ['rgb(255, 255, 255)', 'rgb(34, 42, 37)', 'rgb(203, 210, 205)', '400'])
-      assert.ok(await close.evaluate(button => button === document.activeElement))
+      await close.focus()
       await page.keyboard.press('Tab')
       assert.ok(await five.evaluate(input => input === document.activeElement &&
         getComputedStyle(input.parentElement).outlineStyle === 'solid'))
@@ -1120,6 +1128,7 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
       localStorage.setItem('mahjong5.tileSuit', 'pin')
       localStorage.setItem('mahjong5.sound', 'off')
       localStorage.setItem('mahjong5.drawLimit', saved)
+      localStorage.setItem('mahjong5.experimentalFeatures', 'on')
       localStorage.setItem('mahjong5.honorTiles', honorTiles)
       localStorage.setItem('mahjong5.handSize', '14')
     }, [saved, honorTiles])
@@ -1150,6 +1159,7 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.goto(origin + preview)
   await waitStatus(page)
   await page.click('#open-settings')
+  await enableExperimental(page)
   assert.equal(await page.locator('#draw-limit input:checked').inputValue(), '5')
   await page.keyboard.press('Escape')
   await page.evaluate(() => {
@@ -1251,6 +1261,7 @@ test('8 枚の手動和了、最後のツモでの選択、累計の復元をオ
   const accept = page.locator('#accept-win')
   await selectHandSize(page, 8)
   await page.click('#open-settings')
+  await enableExperimental(page)
   assert.ok(await page.locator('#auto-win input[value="true"]').isChecked())
   await page.locator('#auto-win input[value="false"]').check()
   await page.keyboard.press('Escape')
@@ -1319,6 +1330,7 @@ test('新規プロファイルでオフラインの40枚対局を開始し、36 
   await page.click('#open-settings')
   assert.equal(await honorTiles.count(), 0)
   assert.match(await pair.locator('img').getAttribute('src'), /\/assets\/ji7-/)
+  await enableExperimental(page)
   await page.locator('#draw-limit input[value="all"]').check()
   await page.keyboard.press('Escape')
 
@@ -1538,6 +1550,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#home-tiles .tile').count(), 5)
   assert.deepEqual(await page.evaluate(() => window.tones), [])
   await page.locator('#open-settings').press('Enter')
+  await enableExperimental(page)
   const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
   assert.ok(await maxDraws.isVisible())
   await maxDraws.getByRole('radio', { checked: true }).press('ArrowDown')
@@ -2000,6 +2013,41 @@ test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.
   }
 }))
 
+async function enableExperimental(page) {
+  const on = page.locator('#experimental-features input[value="true"]')
+  if (!await on.isChecked()) await on.check()
+}
+
+test('通常プレイは旧設定の読み込み後も実験的な機能の解除後も5回・自動和了で遊べる', () => fresh(async (context, page) => {
+  const wall = [0, 4, 8, 12, 16, 13]
+  await useWalls(context, [wall, wall])
+  await page.goto(origin + production)
+  await page.evaluate(() => {
+    localStorage.setItem('mahjong5.drawLimit', '32')
+    localStorage.setItem('mahjong5.autoWin', 'off')
+  })
+  await page.reload()
+  for (const afterToggle of [false, true]) {
+    await page.click('#open-settings')
+    assert.ok(await page.locator('#draw-limit-field').isHidden())
+    assert.ok(await page.locator('#auto-win-field').isHidden())
+    await page.keyboard.press('Escape')
+    await page.click('#play')
+    assert.equal(await page.locator('#remaining').textContent(), '4')
+    await page.locator('#hand .drawn').click()
+    assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+    await page.click('#back')
+    if (!afterToggle) {
+      await page.click('#open-settings')
+      await enableExperimental(page)
+      await page.locator('#draw-limit input[value="all"]').check()
+      await page.locator('#auto-win input[value="false"]').check()
+      await page.locator('#experimental-features input[value="false"]').check()
+      await page.keyboard.press('Escape')
+    }
+  }
+}))
+
 test('実験的な機能の初期値・切替・旧設定と累計の復元を確認する', () => fresh(async (context, page) => {
   const sizes = page.getByRole('group', { name: '手牌の枚数' })
   const experimental = page.getByRole('group', { name: '実験的な機能' })
@@ -2015,7 +2063,7 @@ test('実験的な機能の初期値・切替・旧設定と累計の復元を�
 
   await page.evaluate(() => {
     for (const [key, value] of Object.entries({ handSize: '11', wins11: '7', challengeAchievements11: '3',
-      drawLimit11: '20', wins8: '2', drawLimit8: '10' })) localStorage.setItem(`mahjong5.${key}`, value)
+      autoWin: 'off', drawLimit11: '20', wins8: '2', drawLimit8: '10' })) localStorage.setItem(`mahjong5.${key}`, value)
   })
   await page.reload()
   await page.click('#open-settings')
@@ -2033,7 +2081,14 @@ test('実験的な機能の初期値・切替・旧設定と累計の復元を�
   assert.ok(await eight.isChecked())
   assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
   assert.equal(await page.locator('#wins').textContent(), '2')
-  assert.ok(await page.locator('#draw-limit').getByRole('radio', { name: '10 回' }).isChecked())
+  assert.ok(await page.locator('#draw-limit-field').isHidden())
+  assert.ok(await page.locator('#auto-win-field').isHidden())
+  await on.check()
+  assert.ok(await page.locator('#draw-limit input[value="5"]').isChecked())
+  assert.ok(await page.locator('#auto-win input[value="true"]').isChecked())
+  await page.locator('#auto-win input[value="false"]').check()
+  await page.locator('#draw-limit input[value="10"]').check()
+  await off.check()
   await page.keyboard.press('Escape')
   await page.click('#open-yaku')
   assert.doesNotMatch(await page.locator('#yaku-guide').innerText(), /一気通貫|三暗刻/)
@@ -2044,8 +2099,8 @@ test('実験的な機能の初期値・切替・旧設定と累計の復元を�
   assert.ok(await reopened.getByRole('group', { name: '実験的な機能' }).getByRole('radio', { name: 'OFF' }).isChecked())
   assert.ok(await reopened.getByRole('radio', { name: '8 枚', exact: true }).isChecked())
   assert.equal(await reopened.getByRole('radio', { name: '11 枚', exact: true }).count(), 0)
-  assert.deepEqual(await reopened.evaluate(() => ['experimentalFeatures', 'wins11', 'challengeAchievements11', 'drawLimit11']
-    .map(key => localStorage.getItem(`mahjong5.${key}`))), ['off', '7', '3', '20'])
+  assert.deepEqual(await reopened.evaluate(() => ['experimentalFeatures', 'wins11', 'challengeAchievements11', 'drawLimit11', 'drawLimit8', 'autoWin']
+    .map(key => localStorage.getItem(`mahjong5.${key}`))), ['off', '7', '3', '20', '5', 'on'])
 }))
 
 test('11 枚をオフラインで遊び、各枚数の設定・記録と全画面の操作性を確認する', () => fresh(async (context, page) => {
@@ -2058,12 +2113,12 @@ test('11 枚をオフラインで遊び、各枚数の設定・記録と全画�
   await page.evaluate(() => {
     const prefix = 'mahjong5.test.pr-12.'
     for (const [key, value] of Object.entries({ wins: '19', challengeAchievements: '7', drawLimit: '15',
-      wins8: '8', challengeAchievements8: '2', drawLimit8: '10' })) localStorage.setItem(prefix + key, value)
+      experimentalFeatures: 'on', wins8: '8', challengeAchievements8: '2', drawLimit8: '10' })) localStorage.setItem(prefix + key, value)
   })
   await page.reload()
   await context.setOffline(true)
   await page.click('#open-settings')
-  await page.getByRole('group', { name: '実験的な機能' }).getByRole('radio', { name: 'ON' }).check()
+
   await page.keyboard.press('Escape')
   await selectHandSize(page, 11)
   await page.reload()

@@ -72,6 +72,17 @@ function readDrawLimit(size: HandSize): DrawLimit {
 }
 const modeDrawLimits = byHandSize(readDrawLimit)
 let experimentalFeatures = read('experimentalFeatures') === 'on'
+function resetNormalRules() {
+  autoWin = true
+  save('autoWin', 'on')
+  for (const size of handSizes) {
+    if (size === 11) continue
+    modeDrawLimits[size] = defaultDrawLimit
+    save(modeKey('drawLimit', size), String(defaultDrawLimit))
+  }
+}
+
+if (!experimentalFeatures) resetNormalRules()
 const savedHandSize = read('handSize')
 let handSize: HandSize = handSizes.find(size => String(size) === savedHandSize) ?? 5
 if (!experimentalFeatures && handSize === 11) {
@@ -457,6 +468,12 @@ renderSetting('experimental-features', [true, false], experimentalFeatures,
     if (home.hidden) return
     experimentalFeatures = enabled
     save('experimentalFeatures', enabled ? 'on' : 'off')
+    if (!enabled) {
+      resetNormalRules()
+      selectAutoWin(autoWin)
+      renderDrawLimit()
+    }
+    updateRoundSettings()
     if (!enabled && handSize === 11) {
       handSize = 8
       save('handSize', String(handSize))
@@ -488,7 +505,7 @@ renderSetting('tile-suit', tileSuits, tileSuit, suit => {
   renderHomeTiles()
 })
 const autoWinField = document.querySelector<HTMLFieldSetElement>('#auto-win-field')!
-renderSetting('auto-win', [true, false], autoWin, enabled => enabled ? 'ON' : 'OFF', enabled => {
+const selectAutoWin = renderSetting('auto-win', [true, false], autoWin, enabled => enabled ? 'ON' : 'OFF', enabled => {
   autoWin = enabled
   save('autoWin', enabled ? 'on' : 'off')
 })
@@ -515,8 +532,8 @@ window.addEventListener('storage', event => {
 function updateRoundSettings() {
   handSizeField.hidden = handSizeField.disabled = home.hidden
   experimentalFeaturesField.hidden = experimentalFeaturesField.disabled = home.hidden
-  autoWinField.hidden = autoWinField.disabled = Boolean(round)
-  drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
+  autoWinField.hidden = autoWinField.disabled = !experimentalFeatures || Boolean(round)
+  drawLimitField.hidden = drawLimitField.disabled = !experimentalFeatures || Boolean(round)
 }
 
 const settingsBack = settings.querySelector<HTMLButtonElement>('#settings-back')!
@@ -558,6 +575,7 @@ for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]
   })
 }
 renderHandSizeSetting()
+updateRoundSettings()
 renderHandSize()
 audio.bindPageEvents()
 const offline = prepareOffline(() => !home.hidden && !settings.open && !yakuDialog.open)
