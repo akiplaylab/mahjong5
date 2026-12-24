@@ -12,7 +12,6 @@ const hand = document.querySelector<HTMLDivElement>('#hand')!
 const discards = document.querySelector<HTMLDivElement>('#discards')!
 const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
-const homeWins = document.querySelector('#home-wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
 const challenge = document.querySelector<HTMLElement>('#challenge')!
@@ -20,9 +19,7 @@ const goalButtons = document.querySelector<HTMLElement>('#challenge-goals')!
 const challengeDrawLimit = document.querySelector('#challenge-draw-limit')!
 const challengeHandSize = document.querySelector('#challenge-hand-size')!
 const challengeGoal = document.querySelector<HTMLElement>('#challenge-goal')!
-const challengeStat = document.querySelector<HTMLElement>('#challenge-stat')!
 const achievements = document.querySelector('#achievements')!
-const homeAchievements = document.querySelector('#home-achievements')!
 const game = document.querySelector<HTMLElement>('#game')!
 const cutIn = document.querySelector<HTMLElement>('#win-cut-in')!
 const cutInTitle = document.querySelector('#win-cut-in-title')!
@@ -290,8 +287,8 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
 
 function renderStats() {
   const current = records[handSize]
-  wins.textContent = homeWins.textContent = String(current.wins)
-  achievements.textContent = homeAchievements.textContent = String(current.achievements)
+  wins.textContent = String(current.wins)
+  achievements.textContent = String(current.achievements)
 }
 
 let roundEnded = true
@@ -316,7 +313,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
 
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderStats()
-  challengeGoal.hidden = challengeStat.hidden = !round.goal
+  challengeGoal.hidden = !round.goal
   challengeGoal.textContent = round.goal ? `${challengeGoals[round.goal]}を狙え！` : ''
   status.textContent = win ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}`
     : round.winCandidate ? `和了可能 ・ ${round.winCandidate.han} 翻` : ''
@@ -593,6 +590,31 @@ function updateRoundSettings() {
   handSizeField.hidden = handSizeField.disabled = home.hidden
   experimentalFeaturesField.hidden = experimentalFeaturesField.disabled = home.hidden
   drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
+}
+
+const settingsBack = settings.querySelector<HTMLButtonElement>('#settings-back')!
+const settingsTitle = settings.querySelector<HTMLElement>('#settings-title')!
+const gameSettings = settings.querySelector<HTMLElement>('#game-settings')!
+for (const button of settings.querySelectorAll<HTMLButtonElement>('[data-panel]')) {
+  const panel = settings.querySelector<HTMLElement>('#' + button.dataset.panel)!
+  button.addEventListener('click', () => {
+    gameSettings.hidden = true
+    settingsBack.hidden = panel.hidden = false
+    settingsTitle.textContent = button.textContent
+    settings.scrollTop = 0
+    settingsBack.focus()
+  })
+  const reset = () => {
+    panel.hidden = settingsBack.hidden = true
+    gameSettings.hidden = false
+    settingsTitle.textContent = '設定'
+  }
+  settingsBack.addEventListener('click', () => {
+    if (panel.hidden) return
+    reset()
+    button.focus()
+  })
+  settings.addEventListener('close', reset)
 }
 
 for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]] as const) {
