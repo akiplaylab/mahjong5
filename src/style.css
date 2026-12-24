@@ -90,7 +90,6 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: var(--on-green-mute
 .challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .challenge-goals .primary-button { padding-inline: 8px; }
 .challenge-goals [data-goal="yakuman"] { grid-column: 1 / -1; }
-#home .stats { justify-content: center; padding-bottom: var(--table-padding); }
 #challenge { padding: var(--table-padding); }
 #challenge h2 { color: inherit; font-size: 1.25rem; }
 #challenge p { line-height: 1.6; }
@@ -168,7 +167,7 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   justify-content: space-between;
   gap: 8px;
 }
-#settings .settings-close {
+#settings .settings-close, #settings-back {
   display: grid;
   place-items: center;
   min-width: 44px;
@@ -210,11 +209,12 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
 #settings .offline-status { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; }
 #settings .offline-status svg { flex: none; }
 #settings #offline-retry { margin-top: 4px; }
-#settings #build-version { margin: 0; font-size: .75rem; }
+#settings #build-version { margin: 12px 0 0; font-size: .75rem; }
 #settings #build-version > span:first-child { white-space: nowrap; }
-#settings #build-version a {
+#settings .settings-footer :is(a, #open-records) {
   display: inline-block;
-  padding-inline: 4px;
+  padding: 0 4px;
+  font-size: .8125rem;
   line-height: 44px;
   white-space: nowrap;
 }
@@ -249,11 +249,13 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
 #settings .settings-options label:has(:disabled) { opacity: .55; cursor: default; }
 #settings :is(.settings-analytics, .settings-footer) { border-top: 1px solid var(--settings-border); }
 #settings .settings-analytics { padding-block: 12px; }
+#records .settings-body > div { display: flex; justify-content: space-between; gap: 8px; }
 #settings :is(.settings-footer, #analytics-description) { color: var(--ink-muted); }
 #settings #analytics-description { margin: 8px 0 0; font-size: .8125rem; }
 #settings #offline { font-size: .875rem; }
-#settings #build-version a { color: inherit; text-decoration: underline; }
-#settings #build-version a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#settings #open-records { border: 0; background: none; }
+#settings .settings-footer :is(a, #open-records) { color: inherit; text-decoration: underline; }
+#settings .settings-footer :is(a, #open-records):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #offline-update:not(:empty) {
   position: fixed;
   z-index: 10;

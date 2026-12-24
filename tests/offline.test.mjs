@@ -647,10 +647,10 @@ test('375 × 630 で本番と PR の配置が一致し、設定の最下部に�
     assert.equal(await stamp.isVisible(), true)
     assert.equal(await page.locator('#settings .settings-footer > :last-child').getAttribute('id'), 'build-version')
     if (base === preview) {
-      assert.equal(await stamp.innerText(), 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
+      assert.equal(await stamp.innerText(), 'バージョン 0123456\nTEST · PR #12')
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex')
     } else {
-      assert.equal(await stamp.innerText(), 'バージョン abcdef0 ｜ プライバシー')
+      assert.equal(await stamp.innerText(), 'バージョン abcdef0')
       assert.equal(await page.locator('meta[name="robots"]').count(), 0)
     }
     await page.keyboard.press('Escape')
@@ -673,14 +673,13 @@ test('PC と iPhone 12 mini 相当の画面でプライバシーリンクを操�
     await page.goto(origin + production)
     await page.click('#open-settings')
     const settings = page.locator('#settings')
-    const version = page.locator('#build-version > span').first()
-    const link = settings.getByRole('link', { name: 'プライバシー' })
+
+    const link = settings.getByRole('link', { name: 'プライバシーポリシー' })
     const linkBox = await link.boundingBox()
-    const versionBox = await version.boundingBox()
+
     const settingsBox = await settings.boundingBox()
     assert.ok(linkBox.width >= 44 && linkBox.height >= 44)
-    assert.ok(linkBox.x >= versionBox.x + versionBox.width)
-    assert.ok(versionBox.y >= linkBox.y && versionBox.y + versionBox.height <= linkBox.y + linkBox.height)
+
     assert.ok(linkBox.x + linkBox.width <= settingsBox.x + settingsBox.width)
 
     await link.focus()
@@ -775,8 +774,8 @@ test('チャレンジをオフラインで開始・再プレイし、確定し�
   assert.equal(await yakuman.evaluate(button => button === document.activeElement), true)
   await page.click('#back')
   await page.reload()
-  assert.equal(await page.locator('#home-wins').textContent(), '12')
-  assert.equal(await page.locator('#home-achievements').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '12')
+  assert.equal(await page.locator('#achievements').textContent(), '1')
 }))
 
 for (const [viewport, goal, particles] of [
@@ -810,8 +809,8 @@ for (const [viewport, goal, particles] of [
     assert.equal(await selected.evaluate(button => button === document.activeElement), true)
     await page.click('#back')
     await page.reload()
-    assert.equal(await page.locator('#home-wins').textContent(), '2')
-    assert.equal(await page.locator('#home-achievements').textContent(), '2')
+    assert.equal(await page.locator('#wins').textContent(), '2')
+    assert.equal(await page.locator('#achievements').textContent(), '2')
   }, { viewport }))
 }
 
@@ -944,10 +943,10 @@ test('各目標で開始・再プレイでき、狭い画面でも難易度順�
     assert.equal(await page.locator('#challenge-goals :focus').textContent(), goal)
   }
   await page.click('#back')
-  assert.equal(await page.locator('#home-wins').textContent(), '7')
-  assert.equal(await page.locator('#home-achievements').textContent(), '7')
+  assert.equal(await page.locator('#wins').textContent(), '7')
+  assert.equal(await page.locator('#achievements').textContent(), '7')
   await page.goto(origin + preview)
-  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
 }))
 
 test('戻るで一つ前の画面を開き、和了候補の途中終了を記録しない', () => fresh(async (context, page) => {
@@ -987,8 +986,8 @@ test('戻るで一つ前の画面を開き、和了候補の途中終了を記�
   await back.press('Enter')
   assert.equal(await page.locator('#open-challenge:focus').count(), 1)
   assert.equal(await page.locator('#back').isHidden(), true)
-  assert.equal(await page.locator('#home-wins').textContent(), '0')
-  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+  assert.equal(await page.locator('#wins').textContent(), '0')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [375, 630])
 
   await page.keyboard.press('Enter')
@@ -999,8 +998,8 @@ test('戻るで一つ前の画面を開き、和了候補の途中終了を記�
   assert.equal(await page.locator('#win-cut-in').isHidden(), true)
   assert.equal(await page.locator('#win-particles span').count(), 0)
   await back.press('Enter')
-  assert.equal(await page.locator('#home-wins').textContent(), '1')
-  assert.equal(await page.locator('#home-achievements').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '1')
+  assert.equal(await page.locator('#achievements').textContent(), '1')
 }))
 
 test('未プレイからオフラインで再起動し、ゲーム機能を利用できる', () => fresh(async (context, page) => {
@@ -1034,7 +1033,7 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   assert.ok(await page.evaluate(() => window.tones.length) > tonesBefore)
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.reload()
-  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '1')
   assert.ok(await page.locator('#game').isHidden())
   await page.click('#play')
   assert.equal(await page.locator('#remaining').textContent(), '4')
@@ -1058,7 +1057,7 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     await waitStatus(page)
     await page.click('#open-settings')
     assert.equal(await page.locator('#build-version').innerText(),
-      base === production ? 'バージョン abcdef0 ｜ プライバシー' : 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
+      base === production ? 'バージョン abcdef0' : 'バージョン 0123456\nTEST · PR #12')
     await page.keyboard.press('Escape')
 
     await page.evaluate(async paths => {
@@ -1183,7 +1182,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       const settings = page.locator('#open-settings')
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
-      assert.deepEqual(await page.locator('#settings .settings-field > legend').allTextContents(),
+      assert.deepEqual(await page.locator('#game-settings .settings-field > legend').allTextContents(),
         ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', 'アクセス解析', '実験的な機能'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
@@ -1199,9 +1198,9 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       if (height === 320) {
         assert.ok(await dialog.evaluate(element => element.scrollHeight > element.clientHeight))
       }
-      assert.ok(await page.locator('#settings .settings-options label').evaluateAll(labels =>
+      assert.ok(await page.locator('#game-settings .settings-options label').evaluateAll(labels =>
         labels.every(label => label.offsetHeight >= 44 && label.scrollWidth <= label.clientWidth)))
-      const columns = await page.locator('#settings .settings-options-grid').evaluateAll(groups =>
+      const columns = await page.locator('#game-settings .settings-options-grid').evaluateAll(groups =>
         groups.map(group => [...group.querySelectorAll('label')].map(label => {
           const { left, width } = label.getBoundingClientRect()
           return { left, width }
@@ -1252,6 +1251,33 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       assert.ok(await eight.isChecked())
       await eight.press('ArrowLeft')
       assert.ok(await drawOption('15 回').isChecked())
+      const footer = dialog.locator('.settings-footer')
+      assert.deepEqual(await footer.locator(':scope > *').evaluateAll(items =>
+        items.map(item => item.id || item.textContent)), [
+        'experimental-features-field', 'offline', 'open-records', 'プライバシーポリシー', 'ライセンス', 'build-version',
+      ])
+      assert.equal(await footer.getByRole('link', { name: 'ライセンス' }).getAttribute('href'), './NOTICE.md')
+      assert.equal(await dialog.getByText('その他', { exact: true }).count(), 0)
+      const entry = footer.getByRole('button', { name: 'プレイ記録' })
+      assert.ok(await footer.locator('button#open-records, a').evaluateAll(items => {
+        const link = getComputedStyle(items[1])
+        return items.every(item => {
+          const style = getComputedStyle(item)
+          return item.offsetHeight >= 44 && style.fontSize === link.fontSize && style.color === link.color
+        })
+      }))
+      await entry.click()
+      const panel = page.getByRole('dialog', { name: 'プレイ記録' })
+      assert.ok(await panel.isVisible())
+      assert.ok(await panel.evaluate(element => element.scrollWidth === element.clientWidth))
+      assert.equal(await panel.locator('#wins').innerText(), '0')
+      assert.equal(await panel.locator('#achievements').innerText(), '0')
+      const back = panel.getByRole('button', { name: '戻る' })
+      assert.equal(await back.locator('path').getAttribute('d'), await page.locator('#back path').getAttribute('d'))
+      const size = button => button.evaluate(element => [element.offsetWidth, element.offsetHeight])
+      assert.deepEqual(await size(back), await size(close))
+      await back.click()
+      assert.ok(await entry.evaluate(button => button === document.activeElement))
     } finally {
       await context.close()
     }
@@ -1276,7 +1302,7 @@ test('旧字牌設定にかかわらず40枚で開始し、保存済みの設定
       localStorage.setItem('mahjong5.handSize', '14')
     }, [saved, honorTiles])
     await page.reload()
-    assert.equal(await page.locator('#home-wins').textContent(), '23')
+    assert.equal(await page.locator('#wins').textContent(), '23')
     assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
     assert.deepEqual(await page.locator('#home-tiles .tile').evaluateAll(tiles =>
       tiles.map(tile => tile.getAttribute('aria-label'))), ['三筒', '四筒', '五筒', '中', '中'])
@@ -1329,8 +1355,8 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
     localStorage.getItem('mahjong5.handSize'),
   ]), ['8', null])
   assert.ok(await page.locator('#open-challenge').isVisible())
-  assert.equal(await page.locator('#home-wins').textContent(), '0')
-  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+  assert.equal(await page.locator('#wins').textContent(), '0')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
   await page.click('#open-yaku')
   assert.ok(await page.getByRole('heading', { name: '一盃口' }).isVisible())
   assert.equal(await page.locator('#yaku-groups article').first().locator('.tile').count(), 8)
@@ -1372,8 +1398,8 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   assert.equal(await page.locator('#result-detail').textContent(), '天和')
   await page.click('#back')
   await selectHandSize(page, 5)
-  assert.equal(await page.locator('#home-wins').textContent(), '19')
-  assert.equal(await page.locator('#home-achievements').textContent(), '7')
+  assert.equal(await page.locator('#wins').textContent(), '19')
+  assert.equal(await page.locator('#achievements').textContent(), '7')
   await page.click('#open-yaku')
   assert.equal(await page.getByRole('heading', { name: '一盃口' }).count(), 0)
   await page.keyboard.press('Escape')
@@ -1383,12 +1409,12 @@ test('PR プレビューをオフラインで開き、8 枚の初期値 5 回と
   await page.click('#play')
   assert.equal(await page.locator('#hand .tile').count(), 5)
   await page.click('#back')
-  assert.equal(await page.locator('#home-wins').textContent(), '20')
+  assert.equal(await page.locator('#wins').textContent(), '20')
   await page.reload()
   assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
   await selectHandSize(page, 8)
-  assert.equal(await page.locator('#home-wins').textContent(), '1')
-  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+  assert.equal(await page.locator('#wins').textContent(), '1')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
   await page.click('#open-settings')
   assert.equal(await limit.locator('input:checked').inputValue(), '10')
 }))
@@ -1405,8 +1431,8 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   await context.setOffline(true)
   await page.reload()
 
-  const stats = (prefix = '') => Promise.all(['wins', 'achievements'].map(id =>
-    page.locator(`#${prefix}${id}`).textContent()))
+  const stats = () => Promise.all(['wins', 'achievements'].map(id =>
+    page.locator(`#${id}`).textContent()))
   const drawn = page.locator('#hand button.drawn')
   const accept = page.locator('#accept-win')
   await selectHandSize(page, 8)
@@ -1469,10 +1495,13 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   }
   await page.click('#back')
   await page.click('#back')
-  assert.deepEqual(await stats('home-'), ['8', '7'])
+  await page.click('#open-settings')
+  await page.click('#open-records')
+  assert.deepEqual(await stats(), ['8', '7'])
+  await page.keyboard.press('Escape')
   await page.reload()
   assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
-  assert.deepEqual(await stats('home-'), ['8', '7'])
+  assert.deepEqual(await stats(), ['8', '7'])
 }))
 
 test('新規プロファイルでオフラインの40枚対局を開始し、36 ツモ後の中待ちと再プレイを確認する', () => fresh(async (context, page) => {
@@ -1519,7 +1548,7 @@ test('新規プロファイルでオフラインの40枚対局を開始し、36 
   await page.click('#again')
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   await page.click('#back')
-  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '1')
   assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.drawLimit')), 'all')
 }))
 
@@ -1572,7 +1601,7 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   assert.ok(await page.locator('#win-cut-in').isVisible())
   await page.click('#back')
   assert.ok(await page.locator('#win-cut-in').isHidden())
-  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  assert.equal(await page.locator('#wins').textContent(), '2')
   assert.deepEqual(errors, [])
 }))
 
@@ -1794,7 +1823,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.locator('#hand button.drawn').click()
   await page.locator('#back').press('Enter')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'play')
-  assert.equal(await page.locator('#home-wins').textContent(), '0')
+  assert.equal(await page.locator('#wins').textContent(), '0')
   assert.equal(await page.locator('#hand .tile, .flight').count(), 0)
   assert.ok(await page.evaluate(() => window.canceledTones > 0))
   assert.match(await page.locator('#home-tiles img').first().getAttribute('src'), /\/assets\/sou/)
@@ -1806,7 +1835,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.locator('#back').press('Enter')
   assert.equal(await page.locator('#win-cut-in:not([hidden])').count(), 0)
-  assert.equal(await page.locator('#home-wins').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '1')
   await page.locator('#open-settings').press('Enter')
   await page.locator('#draw-limit input[value="5"]').check()
   await closeSettings(() => page.keyboard.press('Escape'))
@@ -1820,7 +1849,7 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   assert.equal(await page.locator('#status').textContent(), '流局 ・ 聴牌')
   await page.locator('#back').press('Enter')
   assert.equal(await page.locator('#wait-tiles .tile, .flight').count(), 0)
-  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  assert.equal(await page.locator('#wins').textContent(), '2')
   await page.locator('#play').press('Enter')
   assert.ok(await page.locator('#game').isVisible())
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 768)
@@ -1915,7 +1944,7 @@ test('本番と PR プレビューでキャッシュと既存の保存キーを�
   ]) {
     await tab.reload()
     assert.equal(await tab.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + base + 'service-worker.js')
-    assert.equal(await tab.locator('#home-wins').textContent(), wins)
+    assert.equal(await tab.locator('#wins').textContent(), wins)
     assert.ok((await tab.locator('#home-tiles img').first().getAttribute('src')).startsWith(`${base}assets/${suit}`))
     assert.equal(await tab.locator('#home-tiles .tile').last().getAttribute('aria-label'), '中')
   }
@@ -2029,7 +2058,7 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
     holdAsset = undefined
   }
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting)
-  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456 ｜ プライバシー\nTEST · PR #12')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン 0123456\nTEST · PR #12')
   await page.keyboard.press('Escape')
   await page.click('#play')
   await page.click('#back')
@@ -2047,7 +2076,7 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
   await waitStatus(page)
   t.diagnostic(`PR プレビューで準備済みの更新を適用してホーム表示まで ${Math.round(performance.now() - start)} ms`)
   await page.click('#open-settings')
-  assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9 ｜ プライバシー\nTEST · PR #12')
+  assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9\nTEST · PR #12')
 }))
 
 test('適用要求に応答がなければ操作を再開し、次のホームで更新を適用できる', () => fresh(async (context, page) => {
@@ -2263,14 +2292,14 @@ test('実験的な機能の初期値・切替・旧設定と累計の復元を�
   await on.check()
   await eleven.check()
   assert.equal(await page.locator('#play').textContent(), '11 枚で遊ぶ')
-  assert.equal(await page.locator('#home-wins').textContent(), '7')
-  assert.equal(await page.locator('#home-achievements').textContent(), '3')
+  assert.equal(await page.locator('#wins').textContent(), '7')
+  assert.equal(await page.locator('#achievements').textContent(), '3')
   assert.ok(await page.locator('#draw-limit').getByRole('radio', { name: '20 回' }).isChecked())
   await off.check()
   assert.equal(await eleven.count(), 0)
   assert.ok(await eight.isChecked())
   assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
-  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  assert.equal(await page.locator('#wins').textContent(), '2')
   assert.ok(await page.locator('#draw-limit').getByRole('radio', { name: '10 回' }).isChecked())
   await page.keyboard.press('Escape')
   await page.click('#open-yaku')
@@ -2307,8 +2336,8 @@ test('11 枚をオフラインで遊び、各枚数の設定・記録と全画�
   await page.reload()
   assert.equal(await page.locator('#play').textContent(), '11 枚で遊ぶ')
   assert.equal(await page.locator('#home-tiles .tile').count(), 11)
-  assert.equal(await page.locator('#home-wins').textContent(), '0')
-  assert.equal(await page.locator('#home-achievements').textContent(), '0')
+  assert.equal(await page.locator('#wins').textContent(), '0')
+  assert.equal(await page.locator('#achievements').textContent(), '0')
 
   const viewports = [[320, 568], [375, 812], [812, 375], [568, 320], [812, 280], [768, 1024], [1280, 800]]
   async function fit(selectors) {
@@ -2396,12 +2425,12 @@ test('11 枚をオフラインで遊び、各枚数の設定・記録と全画�
   await page.click('#back')
   await page.reload()
   assert.equal(await page.locator('#play').textContent(), '11 枚で遊ぶ')
-  assert.equal(await page.locator('#home-wins').textContent(), '3')
-  assert.equal(await page.locator('#home-achievements').textContent(), '1')
+  assert.equal(await page.locator('#wins').textContent(), '3')
+  assert.equal(await page.locator('#achievements').textContent(), '1')
   for (const [size, wins, achievements, draws] of [[5, '19', '7', '15'], [8, '8', '2', '10'], [11, '3', '1', '5']]) {
     await selectHandSize(page, size)
-    assert.equal(await page.locator('#home-wins').textContent(), wins)
-    assert.equal(await page.locator('#home-achievements').textContent(), achievements)
+    assert.equal(await page.locator('#wins').textContent(), wins)
+    assert.equal(await page.locator('#achievements').textContent(), achievements)
     await page.click('#open-settings')
     assert.equal(await limit.locator('input:checked').inputValue(), draws)
     await page.keyboard.press('Escape')
