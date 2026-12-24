@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="66" height="90" viewBox="0 0 66 90">
   <title>一索</title>
   <desc>Mahjong5 original v2 geometric artwork; no source tile artwork traced.</desc>
-  <rect x="0.5" y="0.5" width="65" height="89" rx="4" fill="#FFFFFF" stroke="#A1A6A3" stroke-width="1"/>
+  <rect x="0.75" y="0.75" width="64.5" height="88.5" rx="3.75" fill="#FFFFFF" stroke="#787F7B" stroke-width="1.5"/>
   <path d="M33 53 C16 49 8 34 10 25 Q10 18 18 21 Q17 11 26 15 Q32 5 39 15 Q49 10 49 21 Q57 17 57 27 C59 39 49 49 33 53Z" fill="#126344"/>
   <g transform="translate(17 29) rotate(-35)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
   <g transform="translate(25 22) rotate(-18)"><ellipse rx="3.3" ry="5.3" fill="#FFFFFF"/><ellipse rx="1.5" ry="2.7" fill="#126344"/></g>
