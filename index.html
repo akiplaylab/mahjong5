@@ -57,22 +57,14 @@
       <div id="home-tiles" class="home-tiles" role="group" aria-label="和了形の例"></div>
       <div class="home-actions">
         <button id="play" class="primary-button" type="button">5 枚で遊ぶ</button>
-        <button id="open-challenge" class="primary-button" type="button">チャレンジ</button>
       </div>
     </div>
 
-    <section id="challenge" aria-labelledby="challenge-title" hidden>
-      <h2 id="challenge-title">チャレンジ</h2>
-      <p><span id="challenge-hand-size"></span> ／ 最大ツモ回数 <strong id="challenge-draw-limit"></strong></p>
-      <p>ランダムな山には、目標を達成できない局も含まれます。</p>
-      <div id="challenge-goals" class="challenge-goals"></div>
-    </section>
 
     <div id="game" hidden>
       <div class="stats">
         <div><span>残りツモ</span><strong id="remaining"></strong></div>
       </div>
-      <p id="challenge-goal" hidden></p>
 
       <div class="play-area">
         <section class="tray" aria-label="捨て牌">
@@ -138,6 +130,10 @@
           <legend>最大ツモ回数</legend>
           <div id="draw-limit" class="settings-options"></div>
         </fieldset>
+        <fieldset id="auto-win-field" class="settings-field">
+          <legend>自動和了</legend>
+          <div id="auto-win" class="settings-options"></div>
+        </fieldset>
         <fieldset class="settings-field">
           <legend>牌の種類</legend>
           <div id="tile-suit" class="settings-options settings-options-grid"></div>
@@ -176,7 +172,6 @@
     <div id="records" hidden>
       <div class="settings-body">
         <div>累計和了 <strong id="wins"></strong></div>
-        <div>累計チャレンジ達成 <strong id="achievements"></strong></div>
       </div>
     </div>
   </dialog>
