@@ -659,7 +659,7 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   .play-area {
     grid-column: 1 / -1;
     align-self: stretch;
-    padding-block: 4px;
+    padding-block: clamp(8px, 6dvh, 24px);
     row-gap: 4px;
   }
   .discards {

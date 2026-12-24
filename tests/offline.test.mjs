@@ -630,6 +630,7 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
       const header = ['.top-title', '#game .stats', '.top-actions'].map(selector => document.querySelector(selector).getBoundingClientRect())
       return {
         centerOffset: (left + right) / 2 - innerWidth / 2,
+        topOffset: document.querySelector('.tray').getBoundingClientRect().top - board.top,
         bottomOffset: board.bottom - hand.bottom,
         handTop: hand.top,
         headerFits: header[0].right <= header[1].left && header[1].right <= header[2].left,
@@ -637,7 +638,9 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
       }
     }, action)
     assert.ok(Math.abs(layout.centerOffset) < 2, '手牌が画面中央にある')
-    assert.ok(layout.bottomOffset >= 0 && layout.bottomOffset <= 8, '手牌が盤面の最下部にある')
+    const inset = Math.min(24, Math.max(8, page.viewportSize().height * .06))
+    assert.ok(Math.abs(layout.topOffset - inset) < 1, '捨て牌の上に余白がある')
+    assert.ok(Math.abs(layout.bottomOffset - inset) < 1, '手牌の下に余白がある')
     assert.ok(layout.headerFits, '戻る・残りツモ・設定が重ならない')
     if (action) assert.ok((await page.locator(action).boundingBox()).height >= 44)
     assert.ok(layout.actionAbove, '操作ボタンが手牌の上にある')
