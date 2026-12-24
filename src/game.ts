@@ -1,7 +1,8 @@
 export type Tile = { id: number; rank: number }
 export type Group = { kind: 'pair' | 'meld'; tiles: Tile[] }
 export type Win = { pair: Group; melds: Group[] }
-export type HandSize = 5 | 8
+export const handSizes = [5, 8, 11] as const
+export type HandSize = typeof handSizes[number]
 export type WaitShape = 'ryanmen' | 'kanchan' | 'penchan' | 'tanki' | 'shanpon'
 export const limitNames = {
   mangan: '満貫',
@@ -51,7 +52,6 @@ export type Round = {
 }
 
 export const defaultDrawLimit = 5
-export const defaultDrawLimits = { 5: defaultDrawLimit, 8: defaultDrawLimit } as const
 export const drawLimits = [5, 10, 15, 20, 'all'] as const
 export type DrawLimit = typeof drawLimits[number]
 export const chunRank = 37
@@ -62,6 +62,8 @@ const yakuValues = {
   iipeikou: ['一盃口', 1],
   chun: ['中', 1],
   toitoi: ['対々和', 2],
+  ittsuu: ['一気通貫', 2],
+  sanankou: ['三暗刻', 2],
   chanta: ['混全帯么九', 2],
   honroutou: ['混老頭', 2],
   junchan: ['純全帯么九', 3],
@@ -107,6 +109,21 @@ export const eightTileYakuGuide = [
   yakuExample('honitsu', [2, 3, 4, 5, 7, chunRank, chunRank], 6, '数牌と中の両方を使う。'),
   yakuExample('tenhou', [1, 3, 5, 5, 6, 7, 8], 2, '最初のツモで和了する。'),
 ]
+export const elevenTileYakuGuide = [
+  yakuExample('tsumo', [1, 3, 4, 5, 6, 6, 7, 8, 9, 9], 2, 'ツモで和了する。'),
+  yakuExample('tanyao', [2, 3, 4, 4, 6, 6, 7, 8, 8, 8], 5, '2〜8 の数牌だけで構成する。'),
+  yakuExample('pinfu', [1, 1, 2, 3, 4, 4, 5, 6, 7, 8], 9, 'すべての面子が順子で、雀頭は数牌。両面待ちで和了する。この例は 7・8 に 9 をツモる。'),
+  yakuExample('iipeikou', [1, 2, 2, 3, 3, 7, 7, 7, 9, 9], 1, '同じ順子を 2 組作る。'),
+  yakuExample('chun', [2, 3, 4, 5, 6, 7, 8, 8, chunRank, chunRank], chunRank, '中の刻子を作る。', ['honitsu']),
+  yakuExample('toitoi', [1, 1, 1, 4, 4, 4, 6, 6, 8, 8], 6, 'すべての面子を刻子にする。', ['sanankou']),
+  yakuExample('ittsuu', [1, 3, 4, 5, 5, 5, 6, 7, 8, 9], 2, '123・456・789 の 3 つの順子を作る。'),
+  yakuExample('sanankou', [2, 2, 2, 5, 5, 5, 7, 7, 9, 9], 7, '暗刻を 3 組作る。11 枚では対々和も成立する。', ['toitoi']),
+  yakuExample('chanta', [1, 3, 7, 8, 9, 9, 9, 9, chunRank, chunRank], 2, '各面子と雀頭に 1・9・中のいずれかがあり、順子と中を含む。', ['honitsu']),
+  yakuExample('junchan', [1, 1, 1, 3, 7, 8, 9, 9, 9, 9], 2, '各面子と雀頭に 1 または 9 があり、順子を含む。'),
+  yakuExample('honitsu', [1, 3, 4, 5, 6, 6, 7, 8, chunRank, chunRank], 2, '数牌と中の両方を使う。'),
+  yakuExample('tenhou', [1, 3, 4, 5, 6, 6, 7, 8, 9, 9], 2, '最初のツモで和了する。'),
+]
+export const yakuGuides = { 5: yakuGuide, 8: eightTileYakuGuide, 11: elevenTileYakuGuide } as const
 const numberRanks = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 const ranksWithChun = [...numberRanks, chunRank]
 
@@ -151,7 +168,7 @@ function* meldPartitions(tiles: Tile[]): Generator<Group[]> {
   }
 }
 
-function* winningGroups(tiles: Tile[], size: HandSize): Generator<Win> {
+function* winningGroups(tiles: Tile[], size: number): Generator<Win> {
   if (tiles.length !== size) return
   const ordered = sorted(tiles)
   for (let i = 0; i < ordered.length - 1; i++) {
@@ -223,12 +240,12 @@ export function completedGroups(tiles: Tile[]): Map<string, Group> {
 }
 
 export function scoreWin(win: Win, firstDraw: boolean, draw?: { hand: readonly Tile[]; drawn: Tile }): WinResult {
-  const size = win.melds.length === 2 ? 8 : 5
+  const size = win.melds.length * 3 + 2
   const tiles = draw ? [...draw.hand, draw.drawn] : [...win.pair.tiles, ...win.melds.flatMap(meld => meld.tiles)]
   return bestScore(tiles, firstDraw, size, draw?.drawn) ?? scorePartition(win, firstDraw)
 }
 
-function bestScore(tiles: Tile[], firstDraw: boolean, size: HandSize, drawn?: Tile) {
+function bestScore(tiles: Tile[], firstDraw: boolean, size: number, drawn?: Tile) {
   let best: WinResult | undefined
   for (const win of winningGroups(tiles, size)) {
     const score = scorePartition(win, firstDraw, drawn)
@@ -256,7 +273,10 @@ function scorePartition(win: Win, firstDraw: boolean, drawn?: Tile): WinResult {
     && [win.pair, ...win.melds].every(group => group.tiles.some(includes))
   const pinfu = drawn && sequences.length === win.melds.length
     && !win.pair.tiles.some(chun) && waitShape(win, drawn) === 'ryanmen'
-  const iipeikou = sequences.length === 2 && sequences[0].tiles[0].rank === sequences[1].tiles[0].rank
+  const sequenceStarts = sequences.map(sequence => sequence.tiles[0].rank)
+  const iipeikou = new Set(sequenceStarts).size < sequenceStarts.length
+  const ittsuu = [1, 4, 7].every(rank => sequenceStarts.includes(rank))
+  const sanankou = win.melds.length - sequences.length >= 3
   const tanyao = tiles.every(tile => tile.rank >= 2 && tile.rank <= 8)
   const normalYaku = [
     [...yakuValues.tsumo, true],
@@ -266,6 +286,8 @@ function scorePartition(win: Win, firstDraw: boolean, drawn?: Tile): WinResult {
     [...yakuValues.iipeikou, iipeikou],
     [...yakuValues.chun, win.melds.some(meld => meld.tiles.every(chun))],
     [...yakuValues.toitoi, sequences.length === 0],
+    [...yakuValues.ittsuu, ittsuu],
+    [...yakuValues.sanankou, sanankou],
     [...yakuValues.chanta, hasChun && outside(tile => terminal(tile) || chun(tile))],
     [...yakuValues.honroutou, hasChun && tiles.every(tile => terminal(tile) || chun(tile))],
     [...yakuValues.honitsu, hasChun && tiles.some(tile => tile.rank >= 1 && tile.rank <= 9)],
@@ -282,7 +304,7 @@ function draw(hand: Tile[], wall: Tile[], discards: Tile[], remainingDraws: numb
     return { hand, wall, discards, remainingDraws, includeChun, goal, drawn: undefined, win: undefined, phase: 'draw' }
   }
   const [drawn, ...remaining] = wall
-  const score = bestScore([...hand, drawn], discards.length === 0, hand.length === 7 ? 8 : 5, drawn)
+  const score = bestScore([...hand, drawn], discards.length === 0, hand.length + 1, drawn)
   const winCandidate = score && goal && !meetsChallengeGoal(goal, score) ? score : undefined
   const win = winCandidate ? undefined : score
   return { hand, drawn, wall: remaining, discards, win, winCandidate, goal, includeChun, remainingDraws: remainingDraws - 1,
@@ -296,11 +318,11 @@ function deal(wall: Tile[], size: HandSize, drawLimit: DrawLimit, goal?: Challen
 }
 
 export function startRound(wall = makeWall(), drawLimit?: DrawLimit, size: HandSize = 5) {
-  return deal(wall, size, drawLimit ?? defaultDrawLimits[size])
+  return deal(wall, size, drawLimit ?? defaultDrawLimit)
 }
 
 export function startChallenge(goal: ChallengeGoal, drawLimit?: DrawLimit, random = Math.random, size: HandSize = 5) {
-  return deal(makeWall(random), size, drawLimit ?? defaultDrawLimits[size], goal)
+  return deal(makeWall(random), size, drawLimit ?? defaultDrawLimit, goal)
 }
 
 export function acceptWin(round: Round): Round {
