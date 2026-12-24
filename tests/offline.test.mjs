@@ -13,7 +13,7 @@ const contentTypes = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml',
   png: 'image/png', ico: 'image/x-icon', webmanifest: 'application/manifest+json',
 }
-const ready = 'オフラインでも遊べます'
+const ready = ''
 let browser, server, origin, original, updated, third, originalPreview, updatedPreview, thirdPreview
 let previewFiles, productionFiles, failedAsset, holdAsset
 
@@ -828,8 +828,20 @@ test('SHA 未指定の本番・PR ビルドは設定ダイアログにローカ�
 
 test('未プレイからオフラインで再起動し、ゲーム機能を利用できる', () => fresh(async (context, page) => {
   await useWalls(context, [[0, 4, 8, 12, 16, 13]])
-  await page.goto(origin + production)
+  const { promise, resolve } = Promise.withResolvers()
+  holdAsset = promise
+  try {
+    await page.goto(origin + production)
+    await page.click('#open-settings')
+    await waitStatus(page, 'オフラインで遊ぶ準備中…')
+    assert.ok(await page.locator('#offline').isVisible())
+  } finally {
+    resolve()
+    holdAsset = undefined
+  }
   await waitStatus(page)
+  assert.ok(await page.locator('#offline').isHidden())
+  await page.keyboard.press('Escape')
   assert.equal(await page.locator('#discards .tile').count(), 0)
   assert.equal(await page.locator('#hand .tile').count(), 0)
   await page.close()
@@ -1563,7 +1575,8 @@ test('タブレット幅で設定とフォーカスを切り替え、途中終�
   await page.locator('#open-settings').press('Enter')
   assert.equal(await maxDraws.count(), 0)
   assert.ok(await page.locator('#draw-limit input').first().isDisabled())
-  await page.locator('#offline').waitFor({ state: 'visible' })
+  await waitStatus(page)
+  assert.ok(await page.locator('#offline').isHidden())
   await page.getByLabel('索子').check()
   assert.match(await page.locator('#hand img').first().getAttribute('src'), /\/assets\/sou/)
   await closeSettings(() => page.keyboard.press('Escape'))
@@ -1609,14 +1622,11 @@ test('不正な応答では準備が完了せず、オンライン復帰時に�
   assert.deepEqual(await page.evaluate(() => caches.keys()), [])
   await page.click('#open-settings')
   assert.ok(await page.locator('#offline-retry').isVisible())
-  const readyIcon = page.locator('#offline-ready-icon')
-  assert.ok(await readyIcon.isHidden())
   await context.setOffline(true)
   failedAsset = undefined
   await context.setOffline(false)
   await waitStatus(page)
-  assert.equal(await readyIcon.count(), 1)
-  assert.ok(await readyIcon.isVisible())
+  assert.equal(await page.locator('#offline').evaluate(section => section.offsetHeight), 0)
   assert.ok(await page.locator('#offline-retry').isHidden())
 }))
 
@@ -1981,6 +1991,7 @@ test('状態通知が停滞しても検証済みキャッシュの根拠なし�
   await page.click('#open-settings')
   await page.click('#offline-retry')
   await waitStatus(page)
+  assert.ok(await page.locator('#offline').isHidden())
 }))
 
 test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.env.WIN_SCREENSHOTS }, () => fresh(async (context, page) => {

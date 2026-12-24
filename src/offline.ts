@@ -6,7 +6,7 @@ export function prepareOffline(canUpdate: () => boolean) {
   const retry = document.querySelector<HTMLButtonElement>('#offline-retry')!
   const updateStatus = document.querySelector<HTMLElement>('#offline-update')!
   const table = document.querySelector<HTMLElement>('main')!
-  document.querySelector<HTMLElement>('#offline')!.hidden = false
+  const offline = document.querySelector<HTMLElement>('#offline')!
   const workers = navigator.serviceWorker
   const base = import.meta.env.BASE_URL
   const scope = new URL(base, location.href).href
@@ -22,7 +22,7 @@ export function prepareOffline(canUpdate: () => boolean) {
 
   const messages = {
     preparing: 'オフラインで遊ぶ準備中…',
-    ready: 'オフラインでも遊べます',
+    ready: '',
     failed: 'オフラインの準備に失敗しました',
   }
 
@@ -31,7 +31,7 @@ export function prepareOffline(canUpdate: () => boolean) {
   function show(state: keyof typeof messages) {
     preparation = state
     if (state !== 'preparing') clearTimeout(preparationTimer)
-    readyIcon.toggleAttribute('hidden', state !== 'ready')
+    offline.hidden = state === 'ready'
     status.textContent = messages[state]
     retry.hidden = state !== 'failed'
   }
