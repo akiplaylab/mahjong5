@@ -628,22 +628,23 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
       const left = Math.min(...tiles.map(tile => tile.left))
       const right = Math.max(...tiles.map(tile => tile.right))
       const header = ['.top-title', '#game .stats', '.top-actions'].map(selector => document.querySelector(selector).getBoundingClientRect())
+      const button = action && document.querySelector(action).getBoundingClientRect()
       return {
         centerOffset: (left + right) / 2 - innerWidth / 2,
         topOffset: document.querySelector('.tray').getBoundingClientRect().top - board.top,
-        bottomOffset: board.bottom - hand.bottom,
+        bottomOffset: board.bottom - document.querySelector('#player').getBoundingClientRect().bottom,
         handTop: hand.top,
         headerFits: header[0].right <= header[1].left && header[1].right <= header[2].left,
-        actionAbove: !action || document.querySelector(action).getBoundingClientRect().bottom <= hand.top,
+        actionBelow: !button || (button.top >= hand.bottom && Math.abs(button.left + button.width / 2 - innerWidth / 2) < 2),
       }
     }, action)
     assert.ok(Math.abs(layout.centerOffset) < 2, '手牌が画面中央にある')
     const inset = Math.min(24, Math.max(8, page.viewportSize().height * .06))
     assert.ok(Math.abs(layout.topOffset - inset) < 1, '捨て牌の上に余白がある')
-    assert.ok(Math.abs(layout.bottomOffset - inset) < 1, '手牌の下に余白がある')
+    assert.ok(Math.abs(layout.bottomOffset - inset) < 1, '操作領域の下に余白がある')
     assert.ok(layout.headerFits, '戻る・残りツモ・設定が重ならない')
     if (action) assert.ok((await page.locator(action).boundingBox()).height >= 44)
-    assert.ok(layout.actionAbove, '操作ボタンが手牌の上にある')
+    assert.ok(layout.actionBelow, '操作ボタンが手牌の下部中央にある')
     return layout.handTop
   }
 
@@ -687,14 +688,24 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
 
     await page.click('#open-challenge')
     await page.locator('[data-goal="yakuman"]').click()
-    const challengeInitial = await assertHandPosition()
+    const challengeInitial = []
+    for (const [width, height] of viewports) {
+      await page.setViewportSize({ width, height })
+      challengeInitial.push(await assertHandPosition())
+    }
     await drawn.press('Enter')
     await assertPlayFits(page, '#accept-win')
-    assert.ok(Math.abs(await assertHandPosition('#accept-win') - challengeInitial) < 2, '和了候補で手牌の高さを変えない')
+    for (const [index, [width, height]] of viewports.entries()) {
+      await page.setViewportSize({ width, height })
+      assert.ok(Math.abs(await assertHandPosition('#accept-win') - challengeInitial[index]) < 2, '和了候補で手牌の高さを変えない')
+    }
     await page.click('#accept-win')
     await assertPlayFits(page, '#again')
     await assertControlsFit(['#hand .tile', '#again', '#result', '#legend'])
-    assert.ok(Math.abs(await assertHandPosition('#again') - challengeInitial) < 2, '和了で手牌の高さを変えない')
+    for (const [index, [width, height]] of viewports.entries()) {
+      await page.setViewportSize({ width, height })
+      assert.ok(Math.abs(await assertHandPosition('#again') - challengeInitial[index]) < 2, '和了で手牌の高さを変えない')
+    }
     await page.click('#again')
     await assertHandPosition()
     await page.click('#back')
@@ -1848,9 +1859,8 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     const layout = await page.evaluate(() => {
       const [result, hand, again] = ['#result', '#hand', '#again'].map(selector =>
         document.querySelector(selector).getBoundingClientRect())
-      const compact = innerWidth > innerHeight && innerHeight <= 500
       return [result, hand, again].every(box => box.left >= 0 && box.right <= innerWidth) &&
-        result.bottom <= hand.top && (compact ? again.bottom <= hand.top : hand.bottom <= again.top)
+        result.bottom <= hand.top && hand.bottom <= again.top
     })
     assert.ok(layout)
     if (han === 8) {
