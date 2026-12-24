@@ -1576,13 +1576,13 @@ test('スマートフォン幅でオフラインの 9 翻和了を表示し、�
   await page.locator('#again').focus()
   assert.equal(await page.evaluate(() => document.activeElement.id), 'again')
   const boxes = await page.evaluate(() => {
-    const title = document.querySelector('#hand-title').getBoundingClientRect()
+    const hand = document.querySelector('#hand').getBoundingClientRect()
     const status = document.querySelector('.round-status').getBoundingClientRect()
     const overflow = ['#result', '#hand', '#again', '#back'].filter(selector => {
       const box = document.querySelector(selector).getBoundingClientRect()
       return box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight
     })
-    return { overlap: title.right > status.left, overflow }
+    return { overlap: status.bottom > hand.top, overflow }
   })
   assert.deepEqual(boxes, { overlap: false, overflow: [] })
   await page.click('#open-settings')
