@@ -44,7 +44,8 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   block-size: min(600px, calc(100dvh - 2 * var(--play-inset)));
   min-block-size: min-content;
 }
-.top, .player-head {
+.table:has(#game:not([hidden])) h1 { display: none; }
+.top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -298,7 +299,6 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 38px));
   gap: 5px;
-  margin-top: 10px;
   align-content: start;
 }
 .tile {
@@ -322,11 +322,9 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   grid-template-rows: auto auto minmax(1.25rem, auto) minmax(44px, auto);
   row-gap: 8px;
 }
-.player-head { grid-row: 1; min-height: 25px; }
-.player-head h2 { flex: none; }
 #status { margin: 0; font-weight: 750; }
 .won #status { color: #b7f4cd; }
-.round-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.round-status { grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
 #result {
   min-width: 0;
   font-size: .875rem;
@@ -653,19 +651,15 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   .table[data-hand-size="11"] .play-area { padding-block: 4px; row-gap: 4px; }
   .table[data-hand-size="11"] .discards {
     grid-template-columns: repeat(15, minmax(0, 18px));
-    margin-top: 2px;
     gap: 2px;
   }
   .table[data-hand-size="11"] .player {
     grid-template-rows: auto auto auto minmax(44px, auto);
     row-gap: 2px;
   }
-  .table[data-hand-size="11"] .player-head { min-height: 20px; }
 }
 @media (orientation: landscape) and (max-height: 300px) and (max-width: 1000px) {
-  .table[data-hand-size="11"] .tray { display: flex; align-items: flex-start; gap: 6px; }
-  .table[data-hand-size="11"] .tray h2 { flex: none; }
-  .table[data-hand-size="11"] .discards { flex: 1; grid-template-columns: repeat(30, minmax(0, 18px)); }
+  .table[data-hand-size="11"] .discards { grid-template-columns: repeat(30, minmax(0, 18px)); }
   .table[data-hand-size="11"] .player { grid-template-rows: auto auto minmax(44px, auto); }
   .table[data-hand-size="11"] .player .primary-button { grid-row: 3; }
   .table[data-hand-size="11"] .legend { grid-row: 3; justify-self: start; }
