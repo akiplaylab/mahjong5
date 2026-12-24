@@ -88,19 +88,7 @@ h2 { margin: 0; font-size: .875rem; font-weight: 650; color: var(--on-green-mute
 .wide-hand .home-tiles .tile { width: min(calc(84% / var(--hand-size)), 60px); }
 #home .primary-button { min-width: min(200px, 100%); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-inline: var(--table-padding); }
-.challenge-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.challenge-goals .primary-button { padding-inline: 8px; }
-.challenge-goals [data-goal="yakuman"] { grid-column: 1 / -1; }
-#challenge { padding: var(--table-padding); }
-#challenge h2 { color: inherit; font-size: 1.25rem; }
-#challenge p { line-height: 1.6; }
-#challenge .primary-button, #home .primary-button { margin: 0; }
-#challenge-goal {
-  margin: 0 var(--table-padding) 12px;
-  color: var(--on-green);
-  font-size: 1.125rem;
-  font-weight: 700;
-}
+#home .primary-button { margin: 0; }
 #settings::backdrop, #yaku-guide::backdrop { background: #001b0cb3; }
 #settings, #yaku-guide {
   --focus: var(--brand-green);
@@ -385,7 +373,6 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   pointer-events: none;
   animation: win 900ms 280ms ease-out both;
 }
-.challenge-missed .hand::before { --win-peak: .09; }
 .win-cut-in {
   position: fixed;
   inset: 0;
@@ -400,7 +387,7 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   pointer-events: none;
 }
 .win-effects, .win-particles { position: absolute; inset: 0; }
-.win-effects, .win-cut-in:not([data-achieved]) .win-particles {
+.win-effects, .win-cut-in .win-particles {
   animation: effects-fade var(--effects-duration) var(--cut-delay) ease-in-out both;
 }
 .win-effects::before, .win-effects::after {
@@ -448,21 +435,6 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   font-size: clamp(1rem, .38em, 2rem);
   overflow-wrap: anywhere;
 }
-[data-achieved] .win-cut-in-text {
-  font-size: clamp(2rem, 10vw, 4rem);
-  background: #143525;
-  box-shadow: 0 0 0 1px #d2aa5e;
-}
-[data-achieved="yakuman"] .win-cut-in-text {
-  background: #332658;
-  box-shadow: 0 0 0 2px #ffdd87, 0 0 0 5px #8e73b8;
-}
-[data-missed] .win-particles span { --star-peak: .52; }
-[data-achieved] #win-cut-in-title {
-  color: #fff1ac;
-  word-break: keep-all;
-}
-[data-achieved] #win-cut-in-detail { font-size: clamp(1rem, 4.5vw, 1.5rem); }
 .win-particles { container-type: size; }
 .win-particles span {
   position: absolute;
@@ -472,26 +444,6 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   text-shadow: 0 0 .12em #142620;
   animation: cut-in-star calc(var(--effects-duration) - var(--star-delay))
     calc(var(--cut-delay) + var(--star-delay)) ease-in-out both;
-}
-[data-achieved] .win-particles span {
-  width: 6px;
-  height: 10px;
-  border-radius: 1px;
-  animation: challenge-confetti var(--confetti-duration)
-    calc(var(--cut-delay) + var(--confetti-delay)) cubic-bezier(.16,.66,.33,1) both;
-}
-@keyframes challenge-confetti {
-  from { opacity: 0; transform: translateX(var(--confetti-origin)) scale(.4); }
-  16% { opacity: .9; }
-  54% {
-    opacity: .9;
-    transform: translate(calc(var(--confetti-x) * .87), calc(var(--confetti-y) - 5cqh))
-      rotate(calc(var(--confetti-spin) * .65));
-  }
-  to {
-    opacity: 0;
-    transform: translate(var(--confetti-x), calc(var(--confetti-y) + 12cqh)) rotate(var(--confetti-spin));
-  }
 }
 @keyframes effects-fade {
   0%, 100% { opacity: 0; }
@@ -577,25 +529,6 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   font-weight: 750;
 }
 .primary-button:hover { background: #e6f1e9; }
-#open-challenge {
-  background: transparent;
-  border-color: var(--on-green-border);
-  color: var(--on-green);
-}
-.challenge-goals .primary-button {
-  background: var(--goal-background, var(--board-green));
-  border-color: var(--on-green-border);
-  color: var(--on-green);
-}
-.challenge-goals [data-goal="twoHan"] { --goal-background: #315a91; }
-.challenge-goals [data-goal="threeHan"] { --goal-background: #237d7c; }
-.challenge-goals [data-goal="mangan"] { --goal-background: #a45b23; }
-.challenge-goals [data-goal="haneman"] { --goal-background: #a33d48; }
-.challenge-goals [data-goal="baiman"] { --goal-background: #714795; }
-.challenge-goals [data-goal="yakuman"] { --goal-background: #dfba61; color: #49360d; }
-#open-challenge:hover { background: #fff1; }
-.challenge-goals .primary-button:hover { box-shadow: inset 0 0 0 100px #0001; }
-#open-challenge:active, .challenge-goals .primary-button:active { box-shadow: inset 0 0 0 100px #0002; }
 .player .primary-button { grid-row: 3; justify-self: center; margin: 0; }
 .flight { position: fixed; z-index: 5; pointer-events: none; transform-origin: top left; }
 @keyframes arrive {
@@ -630,22 +563,17 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   }
   .home-tiles { margin-block: 8px; }
   .home-tiles .tile, .hand .tile { max-width: var(--hand-max); }
-  #challenge { padding-block: 4px; }
-  #challenge p { margin-block: 4px; }
-  .challenge-goals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .challenge-goals [data-goal=yakuman] { grid-column: span 2; }
 
   .table:has(#game:not([hidden])) {
     display: grid;
-    grid-template-columns: 1fr auto auto 1fr;
+    grid-template-columns: 1fr auto 1fr;
     grid-template-rows: 44px 1fr;
     align-items: center;
     column-gap: 8px;
   }
   .table:has(#game:not([hidden])) .top, #game { display: contents; }
-  .top-actions { grid-column: 4; justify-self: end; }
+  .top-actions { grid-column: 3; justify-self: end; }
   .stats { grid-area: 1 / 2; margin: 0; padding: 0; }
-  #challenge-goal { grid-area: 1 / 3; margin: 0; font-size: .875rem; }
   .play-area {
     grid-column: 1 / -1;
     align-self: stretch;

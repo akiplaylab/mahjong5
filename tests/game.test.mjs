@@ -2,7 +2,7 @@ import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
-import { acceptWin, eightTileYakuGuide, elevenTileYakuGuide, meetsChallengeGoal, startChallenge, yakuGuide } from '../src/game.ts'
+import { acceptWin, eightTileYakuGuide, elevenTileYakuGuide, yakuGuide } from '../src/game.ts'
 
 test('the yaku guide examples match every scored yaku and the total han', () => {
   const expected = [
@@ -28,7 +28,7 @@ test('the yaku guide examples match every scored yaku and the total han', () => 
   assert.deepEqual(findWaits(pinfu.hand.map((rank, id) => ({ rank, id })), true), [3, 6])
 })
 
-function challengeRandom(...deals) {
+function fixedRandom(...deals) {
   const samples = deals.flatMap(deal => {
     const ids = [...deal, ...Array.from({ length: 40 }, (_, id) => id).filter(id => !deal.includes(id))]
     const swaps = []
@@ -46,41 +46,23 @@ function challengeRandom(...deals) {
   }
 }
 
-test('checks each challenge threshold and yakuman', () => {
-  for (const [goal, expected] of Object.entries({
-    win: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    twoHan: [2, 3, 4, 5, 6, 7, 8, 9],
-    threeHan: [3, 4, 5, 6, 7, 8, 9],
-    mangan: [4, 5, 6, 7, 8, 9],
-    haneman: [6, 7, 8, 9],
-    baiman: [8, 9],
-    yakuman: [],
-  })) {
-    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter(han => meetsChallengeGoal(goal, { han })), expected)
-    assert.equal(meetsChallengeGoal(goal, { han: null }), true)
-  }
-})
-
-test('accepts opening yakuman for every goal with the same single shuffle as normal play', () => {
+test('accepts opening yakuman automatically or on request', () => {
   for (const [tiles, yaku] of [
     [[4, 8, 12, 16, 17], ['天和']],
     [[0, 1, 2, 32, 33], ['天和', '清老頭']],
   ]) {
-    const normal = startRound(makeWall(challengeRandom(tiles)), 5)
+    const normal = startRound(makeWall(fixedRandom(tiles)), 5)
     assert.equal(normal.phase, 'won')
     assert.deepEqual(normal.win.yaku, yaku)
-    for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
-      const round = startChallenge(goal, 5, challengeRandom(tiles))
-      assert.deepEqual(round, { ...normal, goal })
-      assert.equal(round.win.han, null)
-      assert.equal(round.winCandidate, undefined)
-    }
+    const round = startRound(makeWall(fixedRandom(tiles)), 5, 5, false)
+    assert.deepEqual(acceptWin(round).win, normal.win)
+    assert.equal(discard(round, round.drawn.id).phase, 'playing')
   }
 })
 
 test('can accept a low-scoring win once, or discard and clear the candidate on the next draw', () => {
-  const round = startChallenge('mangan', 5,
-    challengeRandom([4, 8, 12, 16, 20, 17, 24]))
+  const round = startRound(makeWall(
+    fixedRandom([4, 8, 12, 16, 20, 17, 24])), 5, 5, false)
   const candidate = discard(round, 20)
   assert.equal(candidate.phase, 'playing')
   assert.equal(candidate.win, undefined)
@@ -96,9 +78,9 @@ test('can accept a low-scoring win once, or discard and clear the candidate on t
   assert.equal(acceptWin(continued), continued)
 })
 
-test('allows either choice on the final draw and automatically confirms a qualifying win', () => {
-  let round = startChallenge('yakuman', 5,
-    challengeRandom([4, 8, 12, 16, 20, 24, 28, 32, 17]))
+test('allows either choice on the final draw and automatically confirms wins', () => {
+  let round = startRound(makeWall(
+    fixedRandom([4, 8, 12, 16, 20, 24, 28, 32, 17])), 5, 5, false)
   for (const id of [20, 24, 28, 32]) round = discard(round, id)
   assert.equal(round.remainingDraws, 0)
   assert.equal(acceptWin(round).phase, 'won')
@@ -107,13 +89,13 @@ test('allows either choice on the final draw and automatically confirms a qualif
   assert.equal(drawn.wall, round.wall)
   assert.deepEqual(findWaits(drawn.hand, drawn.includeChun), [2, 5])
 
-  for (const [goal, deal, han] of [
-    ['win', [0, 4, 8, 16, 20, 17], 1],
-    ['twoHan', [4, 8, 12, 16, 20, 17], 2],
-    ['mangan', [0, 1, 4, 8, 20, 2], 5],
-    ['yakuman', [0, 1, 2, 32, 20, 33], null],
+  for (const [deal, han] of [
+    [[0, 4, 8, 16, 20, 17], 1],
+    [[4, 8, 12, 16, 20, 17], 2],
+    [[0, 1, 4, 8, 20, 2], 5],
+    [[0, 1, 2, 32, 20, 33], null],
   ]) {
-    const opening = startChallenge(goal, 5, challengeRandom(deal))
+    const opening = startRound(makeWall(fixedRandom(deal)), 5)
     const won = discard(opening, 20)
     assert.equal(won.phase, 'won')
     assert.equal(won.win.han, han)
@@ -509,7 +491,7 @@ test('eight-tile scoring picks the best partition and only uses its actual winni
 
 test('eleven-tile rounds deal ten and exhaust every selectable draw limit', () => {
   const opening = [0, 1, 2, 3, 12, 13, 14, 15, 24, 25]
-  const wall = makeWall(challengeRandom(opening))
+  const wall = makeWall(fixedRandom(opening))
   for (const [limit, draws] of [[undefined, 5], [5, 5], [10, 10], [15, 15], [20, 20], ['all', 30]]) {
     let round = startRound(wall, limit, 11)
     assert.deepEqual(round.hand, wall.slice(0, 10))
@@ -559,19 +541,19 @@ test('eleven-tile scoring selects the strongest partition, not merely the first 
   assert.ok(!findWaits(tiles([1, 1, 1, 1, 2, 3, 4, 5, 6, 7]), true, 11).includes(1))
 })
 
-test('eleven tiles win at the opening, on the final draw or allow a challenge candidate', () => {
+test('eleven tiles win at the opening, on the final draw or allow a manual candidate', () => {
   const opening = [4, 5, 6, 16, 17, 18, 36, 37, 32, 33]
   const winning = [...opening, 38]
-  const tenhou = startRound(makeWall(challengeRandom(winning)), 5, 11)
+  const tenhou = startRound(makeWall(fixedRandom(winning)), 5, 11)
   assert.deepEqual(tenhou.win.yaku, ['天和'])
-  for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
-    let round = startChallenge(goal, 5, challengeRandom([...opening, 0, 8, 12, 20, 38]), 11)
+  for (const autoWin of [true, false]) {
+    let round = startRound(makeWall(fixedRandom([...opening, 0, 8, 12, 20, 38])), 5, 11, autoWin)
     for (let i = 0; i < 4; i++) {
       assert.equal(round.phase, 'playing')
       round = discard(round, round.drawn.id)
     }
     assert.equal(round.remainingDraws, 0)
-    if (goal === 'yakuman') {
+    if (!autoWin) {
       assert.equal(round.win, undefined)
       assert.equal(round.winCandidate.han, 9)
       assert.equal(acceptWin(round).win.han, 9)
@@ -582,6 +564,6 @@ test('eleven tiles win at the opening, on the final draw or allow a challenge ca
       assert.equal(round.phase, 'won')
       assert.equal(round.win.han, 9)
     }
-    assert.deepEqual(startChallenge(goal, 5, challengeRandom(winning), 11), { ...tenhou, goal })
+    assert.deepEqual(startRound(makeWall(fixedRandom(winning)), 5, 11, autoWin).phase, autoWin ? 'won' : 'playing')
   }
 })
