@@ -36,7 +36,6 @@ const resultDetail = document.querySelector('#result-detail')!
 const waits = document.querySelector<HTMLElement>('#waits')!
 const waitTiles = document.querySelector<HTMLElement>('#wait-tiles')!
 const player = document.querySelector('#player')!
-const legend = document.querySelector<HTMLDivElement>('#legend')!
 const again = document.querySelector<HTMLButtonElement>('#again')!
 const openSettings = document.querySelector<HTMLButtonElement>('#open-settings')!
 const settings = document.querySelector<HTMLDialogElement>('#settings')!
@@ -335,7 +334,6 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   player.classList.toggle('won', round.phase === 'won')
   player.classList.toggle('challenge-missed', Boolean(round.goal && win && !achieved))
   player.classList.toggle('tenpai', tenpai)
-  legend.hidden = round.phase !== 'won'
   again.hidden = round.phase === 'playing'
   acceptButton.hidden = !round.winCandidate
   renderHand(round, newGroups)
@@ -368,7 +366,7 @@ function clearRound() {
   discards.replaceChildren()
   waitTiles.replaceChildren()
   remaining.textContent = status.textContent = resultTitle.textContent = resultDetail.textContent = ''
-  result.hidden = resultTitle.hidden = waits.hidden = legend.hidden = again.hidden = acceptButton.hidden = true
+  result.hidden = resultTitle.hidden = waits.hidden = again.hidden = acceptButton.hidden = true
   player.classList.remove('won', 'tenpai', 'challenge-missed')
   player.removeAttribute('data-celebration')
 }

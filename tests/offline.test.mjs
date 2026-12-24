@@ -701,7 +701,7 @@ test('横向きスマートフォンで開始・目標選択・流局・和了�
     }
     await page.click('#accept-win')
     await assertPlayFits(page, '#again')
-    await assertControlsFit(['#hand .tile', '#again', '#result', '#legend'])
+    await assertControlsFit(['#hand .tile', '#again', '#result'])
     for (const [index, [width, height]] of viewports.entries()) {
       await page.setViewportSize({ width, height })
       assert.ok(Math.abs(await assertHandPosition('#again') - challengeInitial[index]) < 2, '和了で手牌の高さを変えない')
