@@ -142,6 +142,7 @@ html:has(#yaku-guide[open]) { overflow: hidden; }
   color: var(--brand-green);
   font-size: 1rem;
 }
+#yaku-groups section:first-child h3 { margin-top: 0; }
 #yaku-groups article { padding: 12px 0; border-bottom: 1px solid #dee4df; }
 #yaku-groups h4 { margin: 0; }
 .yaku-tiles {
