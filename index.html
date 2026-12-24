@@ -124,7 +124,7 @@
   </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <header class="settings-header">
-      <button id="settings-back" class="settings-button" type="button" hidden>戻る</button>
+      <button id="settings-back" class="settings-button" type="button" aria-label="戻る" hidden></button>
       <h2 id="settings-title">設定</h2>
       <form method="dialog">
         <button class="settings-button settings-close" type="submit" aria-label="閉じる" autofocus>
@@ -153,11 +153,15 @@
           <div id="sound" class="settings-options settings-options-grid"></div>
         </fieldset>
       </div>
+      <fieldset id="experimental-features-field" class="settings-field">
+        <legend>実験的な機能</legend>
+        <div id="experimental-features" class="settings-options settings-options-grid"></div>
+      </fieldset>
+      <div class="settings-body">
+        <button class="settings-button" type="button" data-panel="records">プレイ記録</button>
+        <button class="settings-button" type="button" data-panel="other">その他</button>
+      </div>
       <footer class="settings-footer">
-        <fieldset id="experimental-features-field" class="settings-field">
-          <legend>実験的な機能</legend>
-          <div id="experimental-features" class="settings-options settings-options-grid"></div>
-        </fieldset>
         <section id="offline" hidden aria-label="オフライン">
           <p class="offline-status" role="status">
             <svg id="offline-ready-icon" hidden aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -168,10 +172,6 @@
           <button id="offline-retry" class="settings-button" type="button" hidden>再試行</button>
         </section>
       </footer>
-      <div class="settings-body">
-        <button class="settings-button" type="button" data-panel="records">プレイ記録</button>
-        <button class="settings-button" type="button" data-panel="other">その他</button>
-      </div>
     </div>
     <div id="records" hidden>
       <div class="settings-body">

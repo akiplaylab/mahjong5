@@ -1261,6 +1261,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       assert.ok(await eight.isChecked())
       await eight.press('ArrowLeft')
       assert.ok(await drawOption('15 回').isChecked())
+      assert.equal(await page.locator('#game-settings > :last-child #offline').count(), 1)
       for (const name of ['プレイ記録', 'その他']) {
         const entry = dialog.getByRole('button', { name })
         await entry.click()
@@ -1273,7 +1274,11 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
         } else {
           assert.equal(await panel.getByRole('link', { name: 'ライセンス' }).getAttribute('href'), './NOTICE.md')
         }
-        await panel.getByRole('button', { name: '戻る' }).click()
+        const back = panel.getByRole('button', { name: '戻る' })
+        assert.equal(await back.locator('path').getAttribute('d'), await page.locator('#back path').getAttribute('d'))
+        const size = button => button.evaluate(element => [element.offsetWidth, element.offsetHeight])
+        assert.deepEqual(await size(back), await size(close))
+        await back.click()
         assert.ok(await entry.evaluate(button => button === document.activeElement))
       }
     } finally {

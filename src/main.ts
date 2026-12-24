@@ -593,6 +593,7 @@ function updateRoundSettings() {
 }
 
 const settingsBack = settings.querySelector<HTMLButtonElement>('#settings-back')!
+settingsBack.append(backButton.querySelector('svg')!.cloneNode(true))
 const settingsTitle = settings.querySelector<HTMLElement>('#settings-title')!
 const gameSettings = settings.querySelector<HTMLElement>('#game-settings')!
 for (const button of settings.querySelectorAll<HTMLButtonElement>('[data-panel]')) {
