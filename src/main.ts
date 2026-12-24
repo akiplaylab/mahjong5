@@ -2,8 +2,8 @@ import './style.css'
 import { analyticsSettingKey, readAnalyticsEnabled, setAnalyticsEnabled, trackRound } from './analytics'
 import { challengeConfetti, selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
-import { acceptWin, challengeGoals, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, handSizes, held, limitNames, meetsChallengeGoal, menzenTsumo, startChallenge, startRound, yakuGuides } from './game'
-import type { ChallengeGoal, DrawLimit, Group, HandSize, LimitCelebration, Round } from './game'
+import { acceptWin, challengeRank, challengeRecordLabel, challengeScore, chunRank, completedGroups, defaultDrawLimit, discard, drawLimits, findWaits, handSizes, held, limitNames, menzenTsumo, startChallenge, startRound, yakuGuides } from './game'
+import type { DrawLimit, Group, HandSize, LimitCelebration, Round } from './game'
 import { prepareOffline } from './offline'
 import { read, save, storageKey } from './storage'
 
@@ -14,12 +14,8 @@ const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
 const homeTiles = document.querySelector('#home-tiles')!
 const home = document.querySelector<HTMLElement>('#home')!
-const challenge = document.querySelector<HTMLElement>('#challenge')!
-const goalButtons = document.querySelector<HTMLElement>('#challenge-goals')!
-const challengeDrawLimit = document.querySelector('#challenge-draw-limit')!
-const challengeHandSize = document.querySelector('#challenge-hand-size')!
-const challengeGoal = document.querySelector<HTMLElement>('#challenge-goal')!
-const achievements = document.querySelector('#achievements')!
+const challengeRecord = document.querySelector<HTMLElement>('#challenge-record')!
+const best = document.querySelector('#challenge-best')!
 const game = document.querySelector<HTMLElement>('#game')!
 const cutIn = document.querySelector<HTMLElement>('#win-cut-in')!
 const cutInTitle = document.querySelector('#win-cut-in-title')!
@@ -66,9 +62,13 @@ function byHandSize<T>(create: (size: HandSize) => T) {
 function modeKey(key: string, size: HandSize) {
   return size === 5 ? key : key + size
 }
+function readBest(size: HandSize) {
+  const score = readCount(modeKey('challengeBest', size))
+  return score <= 13 ? score : 0
+}
 const records = byHandSize(size => ({
   wins: readCount(modeKey('wins', size)),
-  achievements: readCount(modeKey('challengeAchievements', size)),
+  best: readBest(size),
 }))
 let soundOn = read('sound') !== 'off'
 const { lifecycle: audio, play, playWin } = createAudio(() => soundOn)
@@ -87,7 +87,7 @@ if (!experimentalFeatures && handSize === 11) {
 }
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round | undefined
-let selectedGoal: ChallengeGoal | undefined
+let challenging = false
 let cutInCleanup: number | undefined
 const discardFlights = new Map<Animation, () => void>()
 
@@ -218,12 +218,11 @@ function clearWinCutIn() {
   cutIn.hidden = true
   cutIn.removeAttribute('data-stage')
   cutIn.removeAttribute('data-achieved')
-  cutIn.removeAttribute('data-missed')
   particles.replaceChildren()
 }
 
-function addChallengeConfetti(goal: ChallengeGoal) {
-  const { count, spread, duration, waves, colors } = challengeConfetti[goal]
+function addChallengeConfetti(rank: ReturnType<typeof challengeRank>) {
+  const { count, spread, duration, waves, colors } = challengeConfetti[rank]
   for (let index = 0; index < count; index++) {
     const piece = document.createElement('span')
     const angle = (index + .5) * 2 * Math.PI / count
@@ -240,19 +239,14 @@ function addChallengeConfetti(goal: ChallengeGoal) {
   }
 }
 
-function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number, outcome?: ChallengeGoal | 'missed') {
+function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: string, detail: string, drawDelay: number, achieved?: ReturnType<typeof challengeRank>) {
   clearWinCutIn()
-  const achieved = outcome && outcome !== 'missed' ? outcome : undefined
-  const missed = outcome === 'missed'
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   const delay = reducedMotion ? 0 : (drawDelay + profile.visualDelay) * 1000
   cutIn.dataset.stage = String(profile.stage)
   if (achieved) cutIn.dataset.achieved = achieved
-  cutIn.toggleAttribute('data-missed', missed)
-  if (achieved) cutInTitle.replaceChildren('チャレンジ', document.createElement('wbr'), '達成！')
-  else cutInTitle.textContent = title || 'ツモ！'
-  cutInDetail.textContent = achieved ? [title, detail].filter(Boolean).join(' ・ ')
-    : [detail, missed ? '目標未達成' : ''].filter(Boolean).join(' ・ ')
+  cutInTitle.textContent = title || 'ツモ！'
+  cutInDetail.textContent = detail
   cutIn.style.setProperty('--cut-delay', `${delay}ms`)
   cutIn.style.setProperty('--cut-duration', `${winCutInDuration}ms`)
   cutIn.style.setProperty('--effects-duration', `${profile.duration}ms`)
@@ -261,15 +255,15 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
   cutIn.style.setProperty('--cut-accent', profile.palette[1])
   cutIn.style.setProperty('--cut-light-left', profile.palette[2] ?? profile.palette[1])
   cutIn.style.setProperty('--cut-light-right', profile.palette.at(-1) ?? profile.palette[1])
-  cutIn.style.setProperty('--cut-glow', String(missed ? Math.min(.3, profile.glow) : profile.glow))
-  cutIn.style.setProperty('--cut-rays', String(missed ? 0 : profile.rays))
+  cutIn.style.setProperty('--cut-glow', String(profile.glow))
+  cutIn.style.setProperty('--cut-rays', String(profile.rays))
   if (!reducedMotion && achieved) addChallengeConfetti(achieved)
   if (!reducedMotion && !achieved) {
-    const count = missed ? 6 : profile.count
+    const count = profile.count
     for (let index = 0; index < count; index++) {
       const star = document.createElement('span')
       const angle = (index + .5) * 2 * Math.PI / count
-      const distance = (missed ? .55 : profile.spread) * (.51 + (index % 5) * .105)
+      const distance = profile.spread * (.51 + (index % 5) * .105)
       star.textContent = profile.symbols[index % profile.symbols.length]
       star.style.color = profile.palette[index % profile.palette.length]
       star.style.fontSize = `${.64 + (index % 4) * .18 + profile.glow * .5}rem`
@@ -287,21 +281,27 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
 function renderStats() {
   const current = records[handSize]
   wins.textContent = String(current.wins)
-  achievements.textContent = String(current.achievements)
+  best.textContent = current.best >= 4 && current.best < 13
+    ? challengeRecordLabel(current.best) + '（' + current.best + ' 翻）' : challengeRecordLabel(current.best)
 }
 
 let roundEnded = true
 
 function showRound(round: Round, previousGroups: Map<string, Group>, delay: number, generation: number, drew = true) {
   const win = round.win
-  const achieved = Boolean(round.goal && win && meetsChallengeGoal(round.goal, win))
+  let newRecord = false
   if (!roundEnded && round.phase !== 'playing') {
     roundEnded = true
     trackRound('round_end')
     if (win) {
       const current = records[handSize]
       save(modeKey('wins', handSize), String(++current.wins))
-      if (achieved) save(modeKey('challengeAchievements', handSize), String(++current.achievements))
+      if (round.challenge) current.best = Math.max(current.best, readBest(handSize))
+      if (round.challenge && challengeScore(win) > current.best) {
+        current.best = challengeScore(win)
+        save(modeKey('challengeBest', handSize), String(current.best))
+        newRecord = true
+      }
     }
   }
   const isDraw = round.phase === 'draw'
@@ -312,10 +312,10 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
 
   remaining.textContent = String(round.phase === 'playing' ? round.remainingDraws : 0)
   renderStats()
-  challengeGoal.hidden = !round.goal
-  challengeGoal.textContent = round.goal ? `${challengeGoals[round.goal]}を狙え！` : ''
+  challengeRecord.hidden = !round.challenge
+  challengeRecord.textContent = '最高：' + challengeRecordLabel(records[handSize].best)
   status.textContent = win ? 'ツモ！' : isDraw ? `流局 ・ ${tenpai ? '聴牌' : '不聴'}`
-    : round.winCandidate ? `和了可能 ・ ${round.winCandidate.han} 翻` : ''
+    : round.winCandidate ? `和了可能 ・ ${challengeRecordLabel(challengeScore(round.winCandidate))}` : ''
   const title = win?.han === null ? '役満'
     : win && Object.hasOwn(limitNames, win.celebration)
       ? limitNames[win.celebration as LimitCelebration] : ''
@@ -324,7 +324,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   resultTitle.textContent = title
   resultTitle.hidden = !title
   const details = title ? [...han, ...yaku] : [...yaku, ...han]
-  if (round.goal && win) details.push(achieved ? 'チャレンジ達成！' : '目標未達成')
+  if (newRecord) details.push('新記録！')
   resultDetail.textContent = details.join(' ・ ')
   result.hidden = !round.win
   waitTiles.replaceChildren(...waitRanks.map(rank => tileFace(rank)))
@@ -332,14 +332,13 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   if (round.win) player.setAttribute('data-celebration', String(round.win.celebration))
   else player.removeAttribute('data-celebration')
   player.classList.toggle('won', round.phase === 'won')
-  player.classList.toggle('challenge-missed', Boolean(round.goal && win && !achieved))
   player.classList.toggle('tenpai', tenpai)
   again.hidden = round.phase === 'playing'
   acceptButton.hidden = !round.winCandidate
   renderHand(round, newGroups)
   const profile = win ? selectWinProfile(win) : undefined
   if (profile) showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay,
-    round.goal && (achieved ? round.goal : 'missed'))
+    round.challenge && win ? challengeRank(challengeScore(win)) : undefined)
 
   if (!soundOn) return
   if (drew && round.drawn) play(generation, 'draw', delay)
@@ -367,7 +366,7 @@ function clearRound() {
   waitTiles.replaceChildren()
   remaining.textContent = status.textContent = resultTitle.textContent = resultDetail.textContent = ''
   result.hidden = resultTitle.hidden = waits.hidden = again.hidden = acceptButton.hidden = true
-  player.classList.remove('won', 'tenpai', 'challenge-missed')
+  player.classList.remove('won', 'tenpai')
   player.removeAttribute('data-celebration')
 }
 
@@ -375,7 +374,7 @@ function newRound() {
   clearRound()
   const generation = audio.begin('stop')
   const drawLimit = modeDrawLimits[handSize]
-  round = selectedGoal ? startChallenge(selectedGoal, drawLimit, undefined, handSize) : startRound(undefined, drawLimit, handSize)
+  round = challenging ? startChallenge(drawLimit, undefined, handSize) : startRound(undefined, drawLimit, handSize)
   roundEnded = false
   trackRound('round_start')
   updateRoundSettings()
@@ -436,51 +435,30 @@ function focusRound() {
 }
 
 function enterGame() {
-  home.hidden = challenge.hidden = true
+  home.hidden = true
   game.hidden = backButton.hidden = false
   newRound()
   focusRound()
 }
 
-playButton.addEventListener('click', enterGame)
+playButton.addEventListener('click', () => {
+  challenging = false
+  enterGame()
+})
 
-function showChallenge(goal?: ChallengeGoal) {
-  home.hidden = game.hidden = true
-  challenge.hidden = backButton.hidden = false
-  updateRoundSettings()
-  const target = goalButtons.querySelector<HTMLButtonElement>(goal ? `button[data-goal="${goal}"]` : 'button')
-  target?.focus({ preventScroll: true })
-}
-
-challengeButton.addEventListener('click', () => showChallenge())
-
-for (const [goal, label] of Object.entries(challengeGoals) as [ChallengeGoal, string][]) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.dataset.goal = goal
-  button.className = 'primary-button'
-  button.textContent = label
-  button.addEventListener('click', () => {
-    selectedGoal = goal
-    enterGame()
-  })
-  goalButtons.append(button)
-}
+challengeButton.addEventListener('click', () => {
+  challenging = true
+  enterGame()
+})
 
 backButton.addEventListener('click', () => {
-  const goal = selectedGoal
-  const fromGoalSelection = !challenge.hidden
+  const target = challenging ? challengeButton : playButton
   audio.cancel('stop')
   clearRound()
-  selectedGoal = undefined
-  if (goal) {
-    showChallenge(goal)
-    return
-  }
-  challenge.hidden = game.hidden = backButton.hidden = true
+  challenging = false
+  game.hidden = backButton.hidden = true
   home.hidden = false
   updateRoundSettings()
-  const target = fromGoalSelection ? challengeButton : playButton
   target.focus({ preventScroll: true })
   offline?.enterHome()
 })
@@ -501,11 +479,7 @@ again.addEventListener('click', () => {
 })
 
 function renderDrawLimit() {
-  const limit = modeDrawLimits[handSize]
-  selectDrawLimit(limit)
-  challengeHandSize.textContent = `${handSize} 枚麻雀`
-  const draws = limit === 'all' ? 40 - (handSize - 1) : limit
-  challengeDrawLimit.textContent = limit === 'all' ? `最後まで（${draws} 回）` : `${draws} 回`
+  selectDrawLimit(modeDrawLimits[handSize])
 }
 
 function renderHandSize() {

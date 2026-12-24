@@ -2,7 +2,7 @@ import test from 'node:test'
 import { selectWinProfile } from '../src/celebration.ts'
 import assert from 'node:assert/strict'
 import { classifyCelebration, classifyWinningWaits, limitNames, chunRank, completedGroups, discard, drawLimits, findWaits, findWin, held, makeWall, scoreWin, startRound } from '../src/game.ts'
-import { acceptWin, eightTileYakuGuide, elevenTileYakuGuide, meetsChallengeGoal, startChallenge, yakuGuide } from '../src/game.ts'
+import { acceptWin, eightTileYakuGuide, elevenTileYakuGuide, challengeScore, challengeRank, challengeRecordLabel, startChallenge, yakuGuide } from '../src/game.ts'
 
 test('the yaku guide examples match every scored yaku and the total han', () => {
   const expected = [
@@ -46,22 +46,20 @@ function challengeRandom(...deals) {
   }
 }
 
-test('checks each challenge threshold and yakuman', () => {
-  for (const [goal, expected] of Object.entries({
-    win: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    twoHan: [2, 3, 4, 5, 6, 7, 8, 9],
-    threeHan: [3, 4, 5, 6, 7, 8, 9],
-    mangan: [4, 5, 6, 7, 8, 9],
-    haneman: [6, 7, 8, 9],
-    baiman: [8, 9],
-    yakuman: [],
-  })) {
-    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter(han => meetsChallengeGoal(goal, { han })), expected)
-    assert.equal(meetsChallengeGoal(goal, { han: null }), true)
-  }
+test('ranks every challenge result by the actual score', () => {
+  const ranks = ['win', 'twoHan', 'threeHan', 'mangan', 'mangan', 'haneman', 'haneman', 'baiman',
+    'baiman', 'baiman', 'sanbaiman', 'sanbaiman', 'yakuman']
+  assert.deepEqual(ranks.map((_, index) => challengeRank(index + 1)), ranks)
+  assert.equal(challengeRecordLabel(0), '未記録')
+  assert.equal(challengeRecordLabel(2), '2 翻')
+  assert.equal(challengeRecordLabel(8), '倍満')
+  assert.equal(challengeRecordLabel(11), '三倍満')
+  assert.equal(challengeRecordLabel(13), '役満')
+  assert.equal(challengeScore({ han: 8 }), 8)
+  assert.equal(challengeScore({ han: null }), 13)
 })
 
-test('accepts opening yakuman for every goal with the same single shuffle as normal play', () => {
+test('accepts opening yakuman with the same single shuffle as normal play', () => {
   for (const [tiles, yaku] of [
     [[4, 8, 12, 16, 17], ['天和']],
     [[0, 1, 2, 32, 33], ['天和', '清老頭']],
@@ -69,17 +67,15 @@ test('accepts opening yakuman for every goal with the same single shuffle as nor
     const normal = startRound(makeWall(challengeRandom(tiles)), 5)
     assert.equal(normal.phase, 'won')
     assert.deepEqual(normal.win.yaku, yaku)
-    for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
-      const round = startChallenge(goal, 5, challengeRandom(tiles))
-      assert.deepEqual(round, { ...normal, goal })
-      assert.equal(round.win.han, null)
-      assert.equal(round.winCandidate, undefined)
-    }
+    const round = startChallenge(5, challengeRandom(tiles))
+    assert.deepEqual(round, { ...normal, challenge: true })
+    assert.equal(round.win.han, null)
+    assert.equal(round.winCandidate, undefined)
   }
 })
 
 test('can accept a low-scoring win once, or discard and clear the candidate on the next draw', () => {
-  const round = startChallenge('mangan', 5,
+  const round = startChallenge(5,
     challengeRandom([4, 8, 12, 16, 20, 17, 24]))
   const candidate = discard(round, 20)
   assert.equal(candidate.phase, 'playing')
@@ -96,8 +92,8 @@ test('can accept a low-scoring win once, or discard and clear the candidate on t
   assert.equal(acceptWin(continued), continued)
 })
 
-test('allows either choice on the final draw and automatically confirms a qualifying win', () => {
-  let round = startChallenge('yakuman', 5,
+test('allows either choice on the final draw and automatically confirms only yakuman', () => {
+  let round = startChallenge(5,
     challengeRandom([4, 8, 12, 16, 20, 24, 28, 32, 17]))
   for (const id of [20, 24, 28, 32]) round = discard(round, id)
   assert.equal(round.remainingDraws, 0)
@@ -107,14 +103,16 @@ test('allows either choice on the final draw and automatically confirms a qualif
   assert.equal(drawn.wall, round.wall)
   assert.deepEqual(findWaits(drawn.hand, drawn.includeChun), [2, 5])
 
-  for (const [goal, deal, han] of [
-    ['win', [0, 4, 8, 16, 20, 17], 1],
-    ['twoHan', [4, 8, 12, 16, 20, 17], 2],
-    ['mangan', [0, 1, 4, 8, 20, 2], 5],
-    ['yakuman', [0, 1, 2, 32, 20, 33], null],
+  for (const [deal, han] of [
+    [ [0, 4, 8, 16, 20, 17], 1],
+    [[4, 8, 12, 16, 20, 17], 2],
+    [[0, 1, 4, 8, 20, 2], 5],
+    [[0, 1, 2, 32, 20, 33], null],
   ]) {
-    const opening = startChallenge(goal, 5, challengeRandom(deal))
-    const won = discard(opening, 20)
+    const opening = startChallenge(5, challengeRandom(deal))
+    const next = discard(opening, 20)
+    assert.equal(next.phase, han === null ? 'won' : 'playing')
+    const won = acceptWin(next)
     assert.equal(won.phase, 'won')
     assert.equal(won.win.han, han)
     assert.equal(won.winCandidate, undefined)
@@ -564,24 +562,17 @@ test('eleven tiles win at the opening, on the final draw or allow a challenge ca
   const winning = [...opening, 38]
   const tenhou = startRound(makeWall(challengeRandom(winning)), 5, 11)
   assert.deepEqual(tenhou.win.yaku, ['天和'])
-  for (const goal of ['win', 'twoHan', 'threeHan', 'mangan', 'haneman', 'baiman', 'yakuman']) {
-    let round = startChallenge(goal, 5, challengeRandom([...opening, 0, 8, 12, 20, 38]), 11)
-    for (let i = 0; i < 4; i++) {
-      assert.equal(round.phase, 'playing')
-      round = discard(round, round.drawn.id)
-    }
-    assert.equal(round.remainingDraws, 0)
-    if (goal === 'yakuman') {
-      assert.equal(round.win, undefined)
-      assert.equal(round.winCandidate.han, 9)
-      assert.equal(acceptWin(round).win.han, 9)
-      const ended = discard(round, round.drawn.id)
-      assert.equal(ended.phase, 'draw')
-      assert.deepEqual(findWaits(ended.hand, true, 11), [9, chunRank])
-    } else {
-      assert.equal(round.phase, 'won')
-      assert.equal(round.win.han, 9)
-    }
-    assert.deepEqual(startChallenge(goal, 5, challengeRandom(winning), 11), { ...tenhou, goal })
+  let round = startChallenge(5, challengeRandom([...opening, 0, 8, 12, 20, 38]), 11)
+  for (let i = 0; i < 4; i++) {
+    assert.equal(round.phase, 'playing')
+    round = discard(round, round.drawn.id)
   }
+  assert.equal(round.remainingDraws, 0)
+  assert.equal(round.win, undefined)
+  assert.equal(round.winCandidate.han, 9)
+  assert.equal(acceptWin(round).win.han, 9)
+  const ended = discard(round, round.drawn.id)
+  assert.equal(ended.phase, 'draw')
+  assert.deepEqual(findWaits(ended.hand, true, 11), [9, chunRank])
+  assert.deepEqual(startChallenge(5, challengeRandom(winning), 11), { ...tenhou, challenge: true })
 })
