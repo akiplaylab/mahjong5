@@ -1184,11 +1184,11 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
       assert.deepEqual(await page.locator('#settings .settings-field > legend').allTextContents(),
-        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', 'アクセス解析'])
+        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', 'アクセス解析', '実験的な機能'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
       const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
-      assert.equal(await sizes.getByRole('radio').count(), 3)
+      assert.equal(await sizes.getByRole('radio').count(), 2)
       assert.ok(await five.isChecked())
       const [first, second] = await Promise.all([five.boundingBox(), eight.boundingBox()])
       assert.ok(first.x + first.width < second.x && first.y === second.y)
@@ -1206,11 +1206,12 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
           const { left, width } = label.getBoundingClientRect()
           return { left, width }
         })))
-      const [handColumns, suitColumns, soundColumns, analyticsColumns] = columns
+      const [handColumns, suitColumns, soundColumns, analyticsColumns, experimentalColumns] = columns
       assert.equal(suitColumns.length, 3)
-      assert.deepEqual(handColumns, suitColumns)
+      assert.deepEqual(handColumns, suitColumns.slice(0, 2))
       assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
       assert.deepEqual(analyticsColumns, soundColumns)
+      assert.deepEqual(experimentalColumns, soundColumns)
       assert.deepEqual(await dialog.locator('.settings-analytics, .settings-footer').evaluateAll(sections =>
         sections.map(section => getComputedStyle(section).borderTop)),
       ['1px solid rgb(203, 210, 205)', '1px solid rgb(203, 210, 205)'])
@@ -2236,6 +2237,55 @@ test('固定牌の和了演出を各画面幅で撮影する', { skip: !process.
   }
 }))
 
+test('実験的な機能の初期値・切替・旧設定と累計の復元を確認する', () => fresh(async (context, page) => {
+  const sizes = page.getByRole('group', { name: '手牌の枚数' })
+  const experimental = page.getByRole('group', { name: '実験的な機能' })
+  const on = experimental.getByRole('radio', { name: 'ON', exact: true })
+  const off = experimental.getByRole('radio', { name: 'OFF', exact: true })
+  const eleven = sizes.getByRole('radio', { name: '11 枚', exact: true })
+  const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
+  await page.goto(origin + production)
+  await page.click('#open-settings')
+  assert.ok(await off.isChecked())
+  assert.equal(await eleven.count(), 0)
+  assert.equal(await page.locator('#play').textContent(), '5 枚で遊ぶ')
+
+  await page.evaluate(() => {
+    for (const [key, value] of Object.entries({ handSize: '11', wins11: '7', challengeAchievements11: '3',
+      drawLimit11: '20', wins8: '2', drawLimit8: '10' })) localStorage.setItem(`mahjong5.${key}`, value)
+  })
+  await page.reload()
+  await page.click('#open-settings')
+  assert.ok(await off.isChecked())
+  assert.ok(await eight.isChecked())
+  assert.equal(await eleven.count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('mahjong5.handSize')), '8')
+  await on.check()
+  await eleven.check()
+  assert.equal(await page.locator('#play').textContent(), '11 枚で遊ぶ')
+  assert.equal(await page.locator('#home-wins').textContent(), '7')
+  assert.equal(await page.locator('#home-achievements').textContent(), '3')
+  assert.ok(await page.locator('#draw-limit').getByRole('radio', { name: '20 回' }).isChecked())
+  await off.check()
+  assert.equal(await eleven.count(), 0)
+  assert.ok(await eight.isChecked())
+  assert.equal(await page.locator('#play').textContent(), '8 枚で遊ぶ')
+  assert.equal(await page.locator('#home-wins').textContent(), '2')
+  assert.ok(await page.locator('#draw-limit').getByRole('radio', { name: '10 回' }).isChecked())
+  await page.keyboard.press('Escape')
+  await page.click('#open-yaku')
+  assert.doesNotMatch(await page.locator('#yaku-guide').innerText(), /一気通貫|三暗刻/)
+  await page.close()
+  const reopened = await context.newPage()
+  await reopened.goto(origin + production)
+  await reopened.click('#open-settings')
+  assert.ok(await reopened.getByRole('group', { name: '実験的な機能' }).getByRole('radio', { name: 'OFF' }).isChecked())
+  assert.ok(await reopened.getByRole('radio', { name: '8 枚', exact: true }).isChecked())
+  assert.equal(await reopened.getByRole('radio', { name: '11 枚', exact: true }).count(), 0)
+  assert.deepEqual(await reopened.evaluate(() => ['experimentalFeatures', 'wins11', 'challengeAchievements11', 'drawLimit11']
+    .map(key => localStorage.getItem(`mahjong5.${key}`))), ['off', '7', '3', '20'])
+}))
+
 test('11 枚をオフラインで遊び、各枚数の設定・記録と全画面の操作性を確認する', () => fresh(async (context, page) => {
   const noten = [0, 1, 2, 3, 12, 13, 14, 15, 24, 25]
   const opening = [4, 5, 6, 16, 17, 18, 36, 37, 32, 33]
@@ -2250,6 +2300,9 @@ test('11 枚をオフラインで遊び、各枚数の設定・記録と全画�
   })
   await page.reload()
   await context.setOffline(true)
+  await page.click('#open-settings')
+  await page.getByRole('group', { name: '実験的な機能' }).getByRole('radio', { name: 'ON' }).check()
+  await page.keyboard.press('Escape')
   await selectHandSize(page, 11)
   await page.reload()
   assert.equal(await page.locator('#play').textContent(), '11 枚で遊ぶ')

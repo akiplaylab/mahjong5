@@ -46,6 +46,7 @@ const settings = document.querySelector<HTMLDialogElement>('#settings')!
 const openYaku = document.querySelector<HTMLButtonElement>('#open-yaku')!
 const yakuDialog = document.querySelector<HTMLDialogElement>('#yaku-guide')!
 const handSizeField = document.querySelector<HTMLFieldSetElement>('#hand-size-field')!
+const experimentalFeaturesField = document.querySelector<HTMLFieldSetElement>('#experimental-features-field')!
 const drawLimitField = document.querySelector<HTMLFieldSetElement>('#draw-limit-field')!
 const numerals = '一二三四五六七八九'
 const tileSuits = [
@@ -81,7 +82,13 @@ function readDrawLimit(size: HandSize): DrawLimit {
     : drawLimits.find(limit => String(limit) === saved) ?? defaultDrawLimit
 }
 const modeDrawLimits = byHandSize(readDrawLimit)
-let handSize: HandSize = handSizes.find(size => String(size) === read('handSize')) ?? 5
+let experimentalFeatures = read('experimentalFeatures') === 'on'
+const savedHandSize = read('handSize')
+let handSize: HandSize = handSizes.find(size => String(size) === savedHandSize) ?? 5
+if (!experimentalFeatures && handSize === 11) {
+  handSize = 8
+  save('handSize', String(handSize))
+}
 let tileSuit = tileSuits.find(suit => suit.id === read('tileSuit')) ?? tileSuits[0]
 let round: Round | undefined
 let selectedGoal: ChallengeGoal | undefined
@@ -517,12 +524,28 @@ function renderHandSize() {
   renderYakuGuide()
 }
 
-renderSetting<HandSize>('hand-size', handSizes, handSize, size => `${size} 枚`, size => {
-  if (home.hidden) return
-  handSize = size
-  save('handSize', String(size))
-  renderHandSize()
-})
+function renderHandSizeSetting() {
+  const availableSizes = experimentalFeatures ? handSizes : handSizes.filter(size => size !== 11)
+  renderSetting<HandSize>('hand-size', availableSizes, handSize, size => `${size} 枚`, size => {
+    if (home.hidden) return
+    handSize = size
+    save('handSize', String(size))
+    renderHandSize()
+  })
+}
+
+renderSetting('experimental-features', [true, false], experimentalFeatures,
+  enabled => enabled ? 'ON' : 'OFF', enabled => {
+    if (home.hidden) return
+    experimentalFeatures = enabled
+    save('experimentalFeatures', enabled ? 'on' : 'off')
+    if (!enabled && handSize === 11) {
+      handSize = 8
+      save('handSize', String(handSize))
+      renderHandSize()
+    }
+    renderHandSizeSetting()
+  })
 const selectDrawLimit = renderSetting('draw-limit', drawLimits, modeDrawLimits[handSize],
   limit => limit === 'all' ? '最後まで' : `${limit} 回`, selected => {
     if (round) return
@@ -568,6 +591,7 @@ window.addEventListener('storage', event => {
 
 function updateRoundSettings() {
   handSizeField.hidden = handSizeField.disabled = home.hidden
+  experimentalFeaturesField.hidden = experimentalFeaturesField.disabled = home.hidden
   drawLimitField.hidden = drawLimitField.disabled = Boolean(round)
 }
 
@@ -585,6 +609,7 @@ for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]
     offline?.resume()
   })
 }
+renderHandSizeSetting()
 renderHandSize()
 audio.bindPageEvents()
 const offline = prepareOffline(() => !home.hidden && !settings.open && !yakuDialog.open)
