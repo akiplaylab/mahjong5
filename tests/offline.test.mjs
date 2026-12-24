@@ -335,7 +335,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   const on = analytics.getByRole('radio', { name: 'ON' })
   const off = analytics.getByRole('radio', { name: 'OFF' })
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await on.isChecked())
   const remaining = await page.locator('#remaining').textContent()
   await on.press('ArrowRight')
@@ -349,7 +348,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
 
   await page.goto(deployed + production)
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await off.isChecked())
   assert.equal(requests, 3)
   assert.deepEqual(await events(), [])
@@ -363,7 +361,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
     await page.keyboard.press('Escape')
     await page.click('#play')
     await page.click('#open-settings')
-    await page.click('[data-panel="other"]')
     await off.check()
   } finally {
     delayed.resolve()
@@ -393,12 +390,10 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   base = preview
   await page.goto(deployed + preview)
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await on.isChecked())
   await off.check()
   await page.reload()
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await off.isChecked())
   assert.deepEqual(await page.evaluate(() => [
     localStorage.getItem('mahjong5.analytics'),
@@ -411,7 +406,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   await page.goto(deployed + production)
   await page.waitForFunction(() => window.mockTagLoaded)
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await on.isChecked())
   assert.deepEqual(await events(), ['page_view'])
   assert.equal(requests, 5)
@@ -434,7 +428,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   await second.click('#play')
   await second.click('#open-settings')
   await second.locator('#sound').getByLabel('OFF', { exact: true }).check()
-  await second.click('[data-panel="other"]')
   const secondHand = await second.locator('#hand [data-id]').evaluateAll(tiles => tiles.map(tile => tile.dataset.id))
   const secondEvents = () => second.evaluate(() => window.dataLayer
     .filter(entry => entry[0] === 'event').map(entry => entry[1]))
@@ -473,7 +466,6 @@ test('GA4 は公開版で確定した局だけを順番に計測する', () => f
   await previewTab.goto(deployed + preview)
   await otherPreviewTab.goto(deployed + otherPreviewPath)
   for (const tab of [previewTab, otherPreviewTab]) await tab.click('#open-settings')
-  await Promise.all([previewTab, otherPreviewTab].map(tab => tab.click('[data-panel="other"]')))
   assert.ok(await analyticsRadio(previewTab, 'OFF').isChecked())
   assert.ok(await analyticsRadio(otherPreviewTab, 'ON').isChecked())
   await analyticsRadio(previewTab, 'ON').check()
@@ -640,7 +632,7 @@ test('375 × 630 で全ツモ上限の捨て牌と流局の操作を収める', 
   }
 }))
 
-test('375 × 630 で本番と PR の配置が一致し、その他の最下部にバージョンが出る', () => fresh(async (context, page) => {
+test('375 × 630 で本番と PR の配置が一致し、設定の最下部にバージョンが出る', () => fresh(async (context, page) => {
   const wall = [0, 1, 4, 8, 20, 2]
   await useWalls(context, [wall])
   await page.setViewportSize({ width: 375, height: 630 })
@@ -652,9 +644,8 @@ test('375 × 630 で本番と PR の配置が一致し、その他の最下部�
     const homePosition = await page.locator('.table').boundingBox()
     assert.equal(await stamp.isVisible(), false)
     await page.click('#open-settings')
-    await page.click('[data-panel="other"]')
     assert.equal(await stamp.isVisible(), true)
-    assert.equal(await page.locator('#other .settings-footer > :last-child').getAttribute('id'), 'build-version')
+    assert.equal(await page.locator('#settings .settings-footer > :last-child').getAttribute('id'), 'build-version')
     if (base === preview) {
       assert.equal(await stamp.innerText(), 'バージョン 0123456\nTEST · PR #12')
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex')
@@ -681,7 +672,6 @@ test('PC と iPhone 12 mini 相当の画面でプライバシーリンクを操�
     await page.setViewportSize(viewport)
     await page.goto(origin + production)
     await page.click('#open-settings')
-    await page.click('[data-panel="other"]')
     const settings = page.locator('#settings')
 
     const link = settings.getByRole('link', { name: 'プライバシーポリシー' })
@@ -1066,7 +1056,6 @@ for (const [label, base] of [['本番', production], ['PR プレビュー', prev
     await page.goto(origin + base)
     await waitStatus(page)
     await page.click('#open-settings')
-    await page.click('[data-panel="other"]')
     assert.equal(await page.locator('#build-version').innerText(),
       base === production ? 'バージョン abcdef0' : 'バージョン 0123456\nTEST · PR #12')
     await page.keyboard.press('Escape')
@@ -1194,7 +1183,7 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       await (hasTouch ? settings.tap() : settings.press('Enter'))
       const maxDraws = page.getByRole('group', { name: '最大ツモ回数' })
       assert.deepEqual(await page.locator('#game-settings .settings-field > legend').allTextContents(),
-        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', '実験的な機能'])
+        ['手牌の枚数', '最大ツモ回数', '牌の種類', '効果音', 'アクセス解析', '実験的な機能'])
       const sizes = page.getByRole('group', { name: '手牌の枚数' })
       const five = sizes.getByRole('radio', { name: '5 枚', exact: true })
       const eight = sizes.getByRole('radio', { name: '8 枚', exact: true })
@@ -1216,12 +1205,13 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
           const { left, width } = label.getBoundingClientRect()
           return { left, width }
         })))
-      const [handColumns, suitColumns, soundColumns, experimentalColumns] = columns
+      const [handColumns, suitColumns, soundColumns, analyticsColumns, experimentalColumns] = columns
       assert.equal(suitColumns.length, 3)
       assert.deepEqual(handColumns, suitColumns.slice(0, 2))
       assert.deepEqual(soundColumns, suitColumns.slice(0, 2))
+      assert.deepEqual(analyticsColumns, soundColumns)
       assert.deepEqual(experimentalColumns, soundColumns)
-      assert.deepEqual(await dialog.locator('.settings-footer').evaluateAll(sections =>
+      assert.deepEqual(await dialog.locator('.settings-analytics, .settings-footer').evaluateAll(sections =>
         sections.map(section => getComputedStyle(section).borderTop)),
       ['1px solid rgb(203, 210, 205)', '1px solid rgb(203, 210, 205)'])
       assert.ok(suitColumns.every(({ width }) => Math.abs(width - suitColumns[0].width) < .05))
@@ -1261,26 +1251,33 @@ test('スマートフォン・タブレット・PC の設定でツモ上限を�
       assert.ok(await eight.isChecked())
       await eight.press('ArrowLeft')
       assert.ok(await drawOption('15 回').isChecked())
-      assert.equal(await page.locator('#game-settings > :last-child #offline').count(), 1)
-      for (const name of ['プレイ記録', 'その他']) {
-        const entry = dialog.getByRole('button', { name })
-        await entry.click()
-        const panel = page.getByRole('dialog', { name })
-        assert.ok(await panel.isVisible())
-        assert.ok(await panel.evaluate(element => element.scrollWidth === element.clientWidth))
-        if (name === 'プレイ記録') {
-          assert.equal(await panel.locator('#wins').innerText(), '0')
-          assert.equal(await panel.locator('#achievements').innerText(), '0')
-        } else {
-          assert.equal(await panel.getByRole('link', { name: 'ライセンス' }).getAttribute('href'), './NOTICE.md')
-        }
-        const back = panel.getByRole('button', { name: '戻る' })
-        assert.equal(await back.locator('path').getAttribute('d'), await page.locator('#back path').getAttribute('d'))
-        const size = button => button.evaluate(element => [element.offsetWidth, element.offsetHeight])
-        assert.deepEqual(await size(back), await size(close))
-        await back.click()
-        assert.ok(await entry.evaluate(button => button === document.activeElement))
-      }
+      const footer = dialog.locator('.settings-footer')
+      assert.deepEqual(await footer.locator(':scope > *').evaluateAll(items =>
+        items.map(item => item.id || item.textContent)), [
+        'experimental-features-field', 'offline', 'open-records', 'プライバシーポリシー', 'ライセンス', 'build-version',
+      ])
+      assert.equal(await footer.getByRole('link', { name: 'ライセンス' }).getAttribute('href'), './NOTICE.md')
+      assert.equal(await dialog.getByText('その他', { exact: true }).count(), 0)
+      const entry = footer.getByRole('button', { name: 'プレイ記録' })
+      assert.ok(await footer.locator('button#open-records, a').evaluateAll(items => {
+        const link = getComputedStyle(items[1])
+        return items.every(item => {
+          const style = getComputedStyle(item)
+          return item.offsetHeight >= 44 && style.fontSize === link.fontSize && style.color === link.color
+        })
+      }))
+      await entry.click()
+      const panel = page.getByRole('dialog', { name: 'プレイ記録' })
+      assert.ok(await panel.isVisible())
+      assert.ok(await panel.evaluate(element => element.scrollWidth === element.clientWidth))
+      assert.equal(await panel.locator('#wins').innerText(), '0')
+      assert.equal(await panel.locator('#achievements').innerText(), '0')
+      const back = panel.getByRole('button', { name: '戻る' })
+      assert.equal(await back.locator('path').getAttribute('d'), await page.locator('#back path').getAttribute('d'))
+      const size = button => button.evaluate(element => [element.offsetWidth, element.offsetHeight])
+      assert.deepEqual(await size(back), await size(close))
+      await back.click()
+      assert.ok(await entry.evaluate(button => button === document.activeElement))
     } finally {
       await context.close()
     }
@@ -1499,7 +1496,7 @@ test('8 枚チャレンジの全目標、最後のツモでの選択、累計の
   await page.click('#back')
   await page.click('#back')
   await page.click('#open-settings')
-  await page.click('[data-panel="records"]')
+  await page.click('#open-records')
   assert.deepEqual(await stats(), ['8', '7'])
   await page.keyboard.press('Escape')
   await page.reload()
@@ -1972,7 +1969,6 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
   })
   await prepare()
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   const analyticsOff = page.getByRole('group', { name: 'アクセス解析' }).getByRole('radio', { name: 'OFF' })
   await analyticsOff.check()
   await page.keyboard.press('Escape')
@@ -2032,7 +2028,6 @@ test('本番の更新ダウンロード中もプレイでき、準備後はオ�
   t.diagnostic(`準備済みの更新をオフラインで適用してホーム表示まで ${Math.round(performance.now() - applyStart)} ms`)
   assert.equal(await page.evaluate(async () => (await (await fetch('./manifest.webmanifest')).json()).name), 'Mahjong5 Updated')
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.ok(await analyticsOff.isChecked())
   await page.keyboard.press('Escape')
   await page.click('#play')
@@ -2058,7 +2053,6 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
     await page.click('#back')
     await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).installing)
     await page.click('#open-settings')
-    await page.click('[data-panel="other"]')
   } finally {
     resolve()
     holdAsset = undefined
@@ -2082,7 +2076,6 @@ test('PR プレビューの更新を設定中・役一覧閲覧中・複数タ�
   await waitStatus(page)
   t.diagnostic(`PR プレビューで準備済みの更新を適用してホーム表示まで ${Math.round(performance.now() - start)} ms`)
   await page.click('#open-settings')
-  await page.click('[data-panel="other"]')
   assert.equal(await page.locator('#build-version').innerText(), 'バージョン fedcba9\nTEST · PR #12')
 }))
 

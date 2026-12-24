@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
     plugins: [offline(), {
       name: 'build-version',
       transformIndexHtml: (html: string) => ({
-        html: html.replace(/(<div id="other"[\s\S]*?)(      <\/footer>)/,
+        html: html.replace(/(<dialog id="settings"[\s\S]*?)(      <\/footer>)/,
           `$1        <p id="build-version"><span>${version}</span>${previewLine}</p>\n$2`),
         tags: preview ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' as const }] : [],
       }),

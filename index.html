@@ -153,15 +153,18 @@
           <div id="sound" class="settings-options settings-options-grid"></div>
         </fieldset>
       </div>
-      <fieldset id="experimental-features-field" class="settings-field">
-        <legend>実験的な機能</legend>
-        <div id="experimental-features" class="settings-options settings-options-grid"></div>
-      </fieldset>
-      <div class="settings-body">
-        <button class="settings-button" type="button" data-panel="records">プレイ記録</button>
-        <button class="settings-button" type="button" data-panel="other">その他</button>
+      <div class="settings-analytics">
+        <fieldset class="settings-field" aria-describedby="analytics-description">
+          <legend>アクセス解析</legend>
+          <div id="analytics" class="settings-options settings-options-grid"></div>
+          <p id="analytics-description">アプリの改善に役立てるため、利用状況を計測します。</p>
+        </fieldset>
       </div>
       <footer class="settings-footer">
+        <fieldset id="experimental-features-field" class="settings-field">
+          <legend>実験的な機能</legend>
+          <div id="experimental-features" class="settings-options settings-options-grid"></div>
+        </fieldset>
         <section id="offline" hidden aria-label="オフライン">
           <p class="offline-status" role="status">
             <svg id="offline-ready-icon" hidden aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -171,6 +174,9 @@
           </p>
           <button id="offline-retry" class="settings-button" type="button" hidden>再試行</button>
         </section>
+        <button id="open-records" type="button">プレイ記録</button>
+        <a href="https://akiplaylab.github.io/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>
+        <a href="./NOTICE.md" target="_blank" rel="noopener">ライセンス</a>
       </footer>
     </div>
     <div id="records" hidden>
@@ -178,19 +184,6 @@
         <div>累計和了 <strong id="wins"></strong></div>
         <div>累計チャレンジ達成 <strong id="achievements"></strong></div>
       </div>
-    </div>
-    <div id="other" hidden>
-      <div class="settings-analytics">
-        <fieldset class="settings-field" aria-describedby="analytics-description">
-          <legend>アクセス解析</legend>
-          <div id="analytics" class="settings-options settings-options-grid"></div>
-          <p id="analytics-description">アプリの改善に役立てるため、利用状況を計測します。</p>
-        </fieldset>
-      </div>
-      <footer class="settings-footer">
-        <a href="https://akiplaylab.github.io/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>
-        <a href="./NOTICE.md" target="_blank" rel="noopener">ライセンス</a>
-      </footer>
     </div>
   </dialog>
   <script type="module" src="/src/main.ts"></script>

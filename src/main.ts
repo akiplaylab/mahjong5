@@ -596,27 +596,25 @@ const settingsBack = settings.querySelector<HTMLButtonElement>('#settings-back')
 settingsBack.append(backButton.querySelector('svg')!.cloneNode(true))
 const settingsTitle = settings.querySelector<HTMLElement>('#settings-title')!
 const gameSettings = settings.querySelector<HTMLElement>('#game-settings')!
-for (const button of settings.querySelectorAll<HTMLButtonElement>('[data-panel]')) {
-  const panel = settings.querySelector<HTMLElement>('#' + button.dataset.panel)!
-  button.addEventListener('click', () => {
-    gameSettings.hidden = true
-    settingsBack.hidden = panel.hidden = false
-    settingsTitle.textContent = button.textContent
-    settings.scrollTop = 0
-    settingsBack.focus()
-  })
-  const reset = () => {
-    panel.hidden = settingsBack.hidden = true
-    gameSettings.hidden = false
-    settingsTitle.textContent = '設定'
-  }
-  settingsBack.addEventListener('click', () => {
-    if (panel.hidden) return
-    reset()
-    button.focus()
-  })
-  settings.addEventListener('close', reset)
+const openRecords = settings.querySelector<HTMLButtonElement>('#open-records')!
+const recordsPanel = settings.querySelector<HTMLElement>('#records')!
+openRecords.addEventListener('click', () => {
+  gameSettings.hidden = true
+  settingsBack.hidden = recordsPanel.hidden = false
+  settingsTitle.textContent = openRecords.textContent
+  settings.scrollTop = 0
+  settingsBack.focus()
+})
+function resetSettings() {
+  recordsPanel.hidden = settingsBack.hidden = true
+  gameSettings.hidden = false
+  settingsTitle.textContent = '設定'
 }
+settingsBack.addEventListener('click', () => {
+  resetSettings()
+  openRecords.focus()
+})
+settings.addEventListener('close', resetSettings)
 
 for (const [button, dialog] of [[openSettings, settings], [openYaku, yakuDialog]] as const) {
   button.addEventListener('click', () => {
