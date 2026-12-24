@@ -84,7 +84,7 @@ function yakuExample(
 }
 
 export const yakuGuide = [
-  yakuExample('tsumo', [1, 3, 5, 5], 2, 'ツモで和了する。'),
+  yakuExample('tsumo', [1, 3, 5, 5], 2, 'ツモで和了する。通常の和了で必ず成立する。'),
   yakuExample('tanyao', [3, 5, 7, 7], 4, '2〜8 の数牌だけで構成する。'),
   yakuExample('pinfu', [1, 1, 4, 5], 6, '数牌の雀頭と順子を作り、両面待ちで和了する。この例は 3・6 待ち。'),
   yakuExample('chun', [5, 5, chunRank, chunRank], chunRank, '中の刻子を作る。', ['toitoi', 'honitsu']),
@@ -97,7 +97,7 @@ export const yakuGuide = [
   yakuExample('tenhou', [1, 3, 5, 5], 2, '最初のツモで和了する。'),
 ]
 export const eightTileYakuGuide = [
-  yakuExample('tsumo', [1, 3, 5, 5, 6, 7, 8], 2, 'ツモで和了する。'),
+  yakuExample('tsumo', [1, 3, 5, 5, 6, 7, 8], 2, 'ツモで和了する。通常の和了で必ず成立する。'),
   yakuExample('tanyao', [2, 3, 4, 5, 7, 8, 8], 6, '2〜8 の数牌だけで構成する。'),
   yakuExample('pinfu', [1, 1, 2, 3, 4, 5, 6], 7, '両面子が順子で、雀頭は数牌。この例では 5・6 に 7 をツモり、両面待ちを完成させる。'),
   yakuExample('iipeikou', [2, 2, 3, 3, 4, 6, 6], 4, '同じ順子を 2 組作る。', ['tanyao', 'pinfu']),
@@ -110,7 +110,7 @@ export const eightTileYakuGuide = [
   yakuExample('tenhou', [1, 3, 5, 5, 6, 7, 8], 2, '最初のツモで和了する。'),
 ]
 export const elevenTileYakuGuide = [
-  yakuExample('tsumo', [1, 3, 4, 5, 6, 6, 7, 8, 9, 9], 2, 'ツモで和了する。'),
+  yakuExample('tsumo', [1, 3, 4, 5, 6, 6, 7, 8, 9, 9], 2, 'ツモで和了する。通常の和了で必ず成立する。'),
   yakuExample('tanyao', [2, 3, 4, 4, 6, 6, 7, 8, 8, 8], 5, '2〜8 の数牌だけで構成する。'),
   yakuExample('pinfu', [1, 1, 2, 3, 4, 4, 5, 6, 7, 8], 9, 'すべての面子が順子で、雀頭は数牌。両面待ちで和了する。この例は 7・8 に 9 をツモる。'),
   yakuExample('iipeikou', [1, 2, 2, 3, 3, 7, 7, 7, 9, 9], 1, '同じ順子を 2 組作る。'),
