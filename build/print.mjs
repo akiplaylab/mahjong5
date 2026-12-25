@@ -44,10 +44,14 @@ const card = design(546,330,[[189,110,48],[189,153,25]], [189,185,72,4], code)
   .replace('width="546" height="330"', 'width="91mm" height="55mm"')
 const marks = [14,105,196].map(x => `M${x} 6v4 M${x} 287v4`)
 for (let y = 11; y <= 286; y += 55) marks.push(`M9 ${y}h4 M197 ${y}h4`)
-const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
-<path d="${marks.join(' ')}" stroke="#aaa" stroke-width=".15"/>
+const layouts = [
+  {name: "a4", left: 14, top: 11, pitchX: 91, pitchY: 55, marks},
+  {name: "a4-51604", left: 12.003, top: 7.039, pitchX: 95, pitchY: 57, marks: []}
+]
+const sheet = layout => `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+${layout.marks.length ? `<path d="${layout.marks.join(" ")}" stroke="#aaa" stroke-width=".15"/>` : ""}
 ${Array.from({length:10}, (_,i) => {
-  return `<g transform="translate(${14+i%2*91} ${11+Math.floor(i/2)*55})">${card.replace('91mm','91').replace('55mm','55')}</g>`
+  return `<g transform="translate(${layout.left+i%2*layout.pitchX} ${layout.top+Math.floor(i/2)*layout.pitchY})">${card.replace('91mm','91').replace('55mm','55')}</g>`
 }).join('\n')}
 </svg>`
 
@@ -70,8 +74,10 @@ try {
   }
   writeFileSync('print/card.svg',card)
 
-  await page.setContent(`<!doctype html><style>@page{size:A4;margin:0}body{margin:0}svg{display:block}</style>${sheet}`)
-  await page.pdf({path:'print/a4.pdf',preferCSSPageSize:true,printBackground:true})
+  for (const layout of layouts) {
+    await page.setContent(`<!doctype html><style>@page{size:A4;margin:0}body{margin:0}svg{display:block}</style>${sheet(layout)}`)
+    await page.pdf({path:`print/${layout.name}.pdf`,preferCSSPageSize:true,printBackground:true})
+  }
 } finally {
   await browser.close()
 }
@@ -112,17 +118,23 @@ const pixels = preview.getContext("2d").getImageData(0,0,1200,630).data
 assert(!ogp.includes("<path"))
 assert(!pixels.some((value,index) => index%4 === 0 && value < 240 && (index < 1200*4*85 || index >= 1200*4*545)))
 
-const pdf = await getDocument({data:new Uint8Array(readFileSync('print/a4.pdf'))}).promise
-assert.equal(pdf.numPages,1)
-const page = await pdf.getPage(1)
-const viewport = page.getViewport({scale:254/72})
-assert(Math.abs(viewport.width-2100)<5 && Math.abs(viewport.height-2970)<5)
-const canvas = createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height))
-await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
-const printed = canvas.getContext('2d')
-for (const [x,y] of [[140,80],[1050,80],[1960,80], ...Array.from({length:6},(_,i)=>[110,110+i*550])]) {
-  const mark = printed.getImageData(x-4,y-4,9,9).data
-  assert(mark.some((value,index) => index%4 === 0 && value < 220))
+for (const layout of layouts) {
+  const pdf = await getDocument({data:new Uint8Array(readFileSync(`print/${layout.name}.pdf`))}).promise
+  assert.equal(pdf.numPages,1)
+  const page = await pdf.getPage(1)
+  const viewport = page.getViewport({scale:254/72})
+  assert(Math.abs(viewport.width-2100)<5 && Math.abs(viewport.height-2970)<5)
+  const canvas = createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height))
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+  const printed = canvas.getContext('2d')
+  for (const [x,y] of [[140,80],[1050,80],[1960,80], ...Array.from({length:6},(_,i)=>[110,110+i*550])]) {
+    const mark = printed.getImageData(x-4,y-4,9,9).data
+    assert.equal(mark.some((value,index) => index%4 === 0 && value < 220), layout.marks.length > 0)
+  }
+  for (let i=0; i<10; i++) {
+    const x = layout.left + i%2 * layout.pitchX
+    const y = layout.top + Math.floor(i/2) * layout.pitchY
+    verify(canvas, Math.round(x*10)+583, Math.round(y*10)+130, 290)
+  }
+  console.log(layout.name, url)
 }
-for (let i=0; i<10; i++) verify(canvas,723+i%2*910,240+Math.floor(i/2)*550,290)
-console.log(qr.size, side, url)
