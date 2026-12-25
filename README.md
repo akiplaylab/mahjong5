@@ -16,3 +16,7 @@
 - [仕様書](docs/Specification.md) — ゲームルール、役と翻数、演出、保存と更新
 - [開発ガイド](docs/Development.md) — ローカル開発、テスト、公開、素材の生成
 - [素材の出典と権利](docs/NOTICE.md) — 牌画像、共有画像、アプリアイコンとライセンス
+
+## OGP の生成
+
+日本語フォントのある環境で `npm ci` と `npx playwright install chromium` を実行後、`npm run ogp` で `public/ogp.png`（1200 × 630 px）を生成します。Windows の Edge を使う場合は PowerShell で `$env:PLAYWRIGHT_CHANNEL="msedge"` を設定します。
