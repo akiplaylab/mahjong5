@@ -1,9 +1,6 @@
 # Mahjong5
 
-**遊ぶほど、麻雀が見えてくる。**
-
-手軽に遊び、形を発見し、自然と上達する。  
-5 枚から始まる麻雀の楽しさ。
+5 枚から遊ぶ麻雀。
 
 [![Mahjong5 — 5枚から遊ぶ麻雀](public/ogp.png)](https://akiplaylab.github.io/mahjong5/)
 
