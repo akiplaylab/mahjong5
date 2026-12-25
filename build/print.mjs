@@ -39,8 +39,8 @@ ${code}
 }
 
 const ogp = design(1200,630,[[600,172,104],[600,260,50]], [600,328,208,4])
-const code = `<svg x="345" y="90" width="150" height="150" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><path d="${modules}"/></svg>`
-const card = design(546,330,[[168,110,48],[168,153,25]], [168,185,72,4], code)
+const code = `<svg x="362" y="90" width="150" height="150" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><path d="${modules}"/></svg>`
+const card = design(546,330,[[189,110,48],[189,153,25]], [189,185,72,4], code)
   .replace('width="546" height="330"', 'width="91mm" height="55mm"')
 const marks = [14,105,196].map(x => `M${x} 6v4 M${x} 287v4`)
 for (let y = 11; y <= 286; y += 55) marks.push(`M9 ${y}h4 M197 ${y}h4`)
@@ -76,6 +76,28 @@ try {
   await browser.close()
 }
 
+const cardPreview = createCanvas(546,330).getContext('2d')
+cardPreview.drawImage(await loadImage('print/card.png'),0,0)
+const ink = cardPreview.getImageData(0,0,546,330).data
+const columns = new Set()
+for (let i=0; i<ink.length; i+=4) {
+  if (ink[i] < 240) columns.add(i/4 % 546)
+}
+const left = [...columns].filter(x => x < 340)
+const right = [...columns].filter(x => x >= 340)
+const gaps = [Math.min(...left), Math.min(...right)-Math.max(...left)-1, 545-Math.max(...right)]
+assert(Math.max(...gaps)-Math.min(...gaps) <= 1)
+assert(Math.min(...gaps) >= 18)
+const quiet = Math.floor(150*4/side)
+for (let y=0; y<150; y++) {
+  for (let x=0; x<150; x++) {
+    if (x < quiet || y < quiet || x >= 150-quiet || y >= 150-quiet) {
+      assert.equal(ink[((90+y)*546+362+x)*4],255)
+    }
+  }
+}
+console.log('Card gaps:', gaps)
+
 function verify(canvas,x,y,size) {
   const pixels = canvas.getContext('2d').getImageData(x,y,size,size).data
   const gray = Uint8ClampedArray.from({length:size*size}, (_,i) => pixels[i*4])
@@ -102,5 +124,5 @@ for (const [x,y] of [[140,80],[1050,80],[1960,80], ...Array.from({length:6},(_,i
   const mark = printed.getImageData(x-4,y-4,9,9).data
   assert(mark.some((value,index) => index%4 === 0 && value < 220))
 }
-for (let i=0; i<10; i++) verify(canvas,695+i%2*910,240+Math.floor(i/2)*550,290)
+for (let i=0; i<10; i++) verify(canvas,723+i%2*910,240+Math.floor(i/2)*550,290)
 console.log(qr.size, side, url)
