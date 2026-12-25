@@ -25,6 +25,6 @@
 - `print/card.svg` は 91 × 55 mm の名刺単体です。`print/card.png` はプレビューです。
 - `print/a4.pdf` は A4 縦の片面10面付けです。印刷時は実際のサイズ（100%）を選択してください。
 
-生成時に文字・牌・QR の配置、PDF の用紙寸法と裁断位置、OGP と PDF 全10面の QR のリンク先を検証します。
+生成時に文字・牌・QR の配置、PDF の用紙寸法と裁断位置、OGP に QR がないことと PDF 全10面の QR のリンク先を検証します。
 
-QR サイズの印刷比較には `node build/print.mjs --compare` を実行します。`print/comparison.pdf` は上から 10、12、15、20、12 mm の順で各2面です。配布用は暫定 12 mm です。
+配布用の QR は余白込みで暫定 25 mm です。`print/comparison.pdf` は旧レイアウトの参考資料です。

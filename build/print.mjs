@@ -21,7 +21,7 @@ for (let y = 0; y < qr.size; y++) {
   }
 }
 
-function design(width, height, labels, hand, code) {
+function design(width, height, labels, hand, code = "") {
   const words = ['Mahjong5', '5枚から遊ぶ麻雀']
   const text = labels.map(([x,y,size], i) =>
     `<text x="${x}" y="${y}" font-size="${size}">${words[i]}</text>`)
@@ -29,32 +29,28 @@ function design(width, height, labels, hand, code) {
   const w = h * 66 / 90
   const images = tiles.map((data,i) =>
     `<image x="${center+(i-2)*(w+gap)-w/2}" y="${top}" width="${w}" height="${h}" href="data:image/svg+xml;base64,${data}"/>`)
-  const [x,y,size] = code
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <rect width="100%" height="100%" fill="white"/>
 <g fill="#064B27" text-anchor="middle" font-family='${font}' font-weight="700">${text.join('\n')}</g>
 ${images.join('\n')}
-<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><path d="${modules}"/></svg>
+${code}
 </svg>`
 }
 
-const ogp = design(1200,630,[[600,100,78],[600,170,40]], [600,200,176,4], [504,402,192])
-const makeCard = size => design(546,330,[[273,67,48],[273,110,25]], [273,125,62,4], [273-size*3,192,size*6])
+const ogp = design(1200,630,[[600,172,104],[600,260,50]], [600,328,208,4])
+const code = `<svg x="345" y="90" width="150" height="150" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><path d="${modules}"/></svg>`
+const card = design(546,330,[[168,110,48],[168,153,25]], [168,185,72,4], code)
   .replace('width="546" height="330"', 'width="91mm" height="55mm"')
-const card = makeCard(12)
 const marks = [14,105,196].map(x => `M${x} 6v4 M${x} 287v4`)
 for (let y = 11; y <= 286; y += 55) marks.push(`M9 ${y}h4 M197 ${y}h4`)
-const sheet = sizes => `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
 <path d="${marks.join(' ')}" stroke="#aaa" stroke-width=".15"/>
 ${Array.from({length:10}, (_,i) => {
-  const size = sizes?.[Math.floor(i/2)]
-  const label = size ? `<text x="65" y="46" font-family="sans-serif" font-size="2.5" fill="#064B27">${size} mm</text>` : ""
-  return `<g transform="translate(${14+i%2*91} ${11+Math.floor(i/2)*55})">${makeCard(size ?? 12).replace('91mm','91').replace('55mm','55')}${label}</g>`
+  return `<g transform="translate(${14+i%2*91} ${11+Math.floor(i/2)*55})">${card.replace('91mm','91').replace('55mm','55')}</g>`
 }).join('\n')}
 </svg>`
 
-const sheets = [["a4"]]
-if (process.argv.includes("--compare")) sheets.push(["comparison", [10,12,15,20,12]])
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
 mkdirSync('print', {recursive:true})
 try {
@@ -73,10 +69,9 @@ try {
     await page.locator('body > svg').screenshot({path:name,scale:'css'})
   }
   writeFileSync('print/card.svg',card)
-  for (const [name,sizes] of sheets) {
-    await page.setContent(`<!doctype html><style>@page{size:A4;margin:0}body{margin:0}svg{display:block}</style>${sheet(sizes)}`)
-    await page.pdf({path:`print/${name}.pdf`,preferCSSPageSize:true,printBackground:true})
-  }
+
+  await page.setContent(`<!doctype html><style>@page{size:A4;margin:0}body{margin:0}svg{display:block}</style>${sheet}`)
+  await page.pdf({path:'print/a4.pdf',preferCSSPageSize:true,printBackground:true})
 } finally {
   await browser.close()
 }
@@ -91,24 +86,21 @@ const png = await loadImage('public/ogp.png')
 assert.deepEqual([png.width,png.height],[1200,630])
 const preview = createCanvas(1200,630)
 preview.getContext('2d').drawImage(png,0,0)
-verify(preview,490,388,220)
-for (const [name,sizes] of sheets) {
-  const pdf = await getDocument({data:new Uint8Array(readFileSync(`print/${name}.pdf`))}).promise
-  assert.equal(pdf.numPages,1)
-  const page = await pdf.getPage(1)
-  const viewport = page.getViewport({scale:254/72})
-  assert(Math.abs(viewport.width-2100)<5 && Math.abs(viewport.height-2970)<5)
-  const canvas = createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height))
-  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
-  const printed = canvas.getContext('2d')
-  for (const [x,y] of [[140,80],[1050,80],[1960,80], ...Array.from({length:6},(_,i)=>[110,110+i*550])]) {
-    const mark = printed.getImageData(x-4,y-4,9,9).data
-    assert(mark.some((value,index) => index%4 === 0 && value < 220))
-  }
-  for (let i=0; i<10; i++) {
-    const size = sizes?.[Math.floor(i/2)] ?? 12
-    verify(canvas,595+i%2*910-size*5-10,420+Math.floor(i/2)*550,size*10+20)
-  }
-  console.log(name, sizes ?? 12)
+const pixels = preview.getContext("2d").getImageData(0,0,1200,630).data
+assert(!ogp.includes("<path"))
+assert(!pixels.some((value,index) => index%4 === 0 && value < 240 && (index < 1200*4*85 || index >= 1200*4*545)))
+
+const pdf = await getDocument({data:new Uint8Array(readFileSync('print/a4.pdf'))}).promise
+assert.equal(pdf.numPages,1)
+const page = await pdf.getPage(1)
+const viewport = page.getViewport({scale:254/72})
+assert(Math.abs(viewport.width-2100)<5 && Math.abs(viewport.height-2970)<5)
+const canvas = createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height))
+await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+const printed = canvas.getContext('2d')
+for (const [x,y] of [[140,80],[1050,80],[1960,80], ...Array.from({length:6},(_,i)=>[110,110+i*550])]) {
+  const mark = printed.getImageData(x-4,y-4,9,9).data
+  assert(mark.some((value,index) => index%4 === 0 && value < 220))
 }
+for (let i=0; i<10; i++) verify(canvas,695+i%2*910,240+Math.floor(i/2)*550,290)
 console.log(qr.size, side, url)
