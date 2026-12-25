@@ -866,6 +866,9 @@ test('未プレイからオフラインで再起動し、ゲーム機能を利�
   assert.equal(await page.locator('#discards .tile').count(), 1)
   assert.equal(await page.locator('#status').textContent(), 'ツモ！')
   assert.equal(await page.locator('#win-particles span').count(), 12)
+  await page.waitForTimeout(3200)
+  assert.equal(await page.locator('#win-particles span').count(), 0)
+  assert.equal(await page.locator('.win-cut-in-text').evaluate(element => getComputedStyle(element).opacity), '1')
   assert.ok(await page.evaluate(() => window.tones.length) > tonesBefore)
   assert.equal(await page.locator('#wins').textContent(), '1')
   await page.reload()
@@ -1469,7 +1472,6 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
       han === 7 ? 0 : ({ mangan: 16, haneman: 20, baiman: 26, chinroutou: 36, tenhou: double ? 44 : 40 }[stage] ?? 12))
     if (han === 7) {
       assert.equal(await cutIn.evaluate(element => element.getAnimations({ subtree: true }).length), 0)
-      await cutIn.waitFor({ state: 'hidden' })
       assert.ok(await page.locator('#result').isVisible())
       assert.equal(await page.locator('#hand .tile').count(), 5)
     }
@@ -1534,6 +1536,10 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
         path: join(process.env.WIN_SCREENSHOTS, `${stage}-${han ?? (firstDraw && width === 320 ? 'double' : 'yakuman')}.png`),
       })
     }
+    await page.waitForTimeout(3200)
+    assert.equal(await page.locator('#win-particles span').count(), 0)
+    assert.ok(await cutIn.isVisible())
+    assert.equal(await cutIn.locator('.win-cut-in-text').evaluate(element => getComputedStyle(element).opacity), '1')
     const tones = await page.evaluate(() => window.canceledTones)
     await page.click('#back')
     assert.ok(await page.evaluate(previous => window.canceledTones > previous, tones))

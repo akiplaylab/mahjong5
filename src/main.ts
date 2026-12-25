@@ -257,7 +257,9 @@ function showWinCutIn(profile: ReturnType<typeof selectWinProfile>, title: strin
   }
 
   cutIn.hidden = false
-  cutInCleanup = window.setTimeout(clearWinCutIn, delay + winCutInDuration)
+  if (!reducedMotion) {
+    cutInCleanup = window.setTimeout(() => particles.replaceChildren(), delay + profile.duration)
+  }
 }
 
 function renderStats() {

@@ -450,8 +450,8 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   34%, 62% { opacity: 1; }
 }
 @keyframes cut-in-text {
-  0%, 100% { opacity: 0; }
-  12%, 88% { opacity: 1; }
+  0% { opacity: 0; }
+  12%, 100% { opacity: 1; }
 }
 @keyframes cut-in-light {
   0% { opacity: 0; transform: scale(.72); }
