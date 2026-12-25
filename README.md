@@ -16,3 +16,13 @@
 - [仕様書](docs/Specification.md) — ゲームルール、役と翻数、演出、保存と更新
 - [開発ガイド](docs/Development.md) — ローカル開発、テスト、公開、素材の生成
 - [素材の出典と権利](docs/NOTICE.md) — 牌画像、共有画像、アプリアイコンとライセンス
+
+## OGP・名刺の生成
+
+日本語フォントのある環境で `npm ci` と `npx playwright install chromium` を実行後、`npm run print` で生成します。Windows の Edge を使う場合は PowerShell で `$env:PLAYWRIGHT_CHANNEL="msedge"` を設定します。
+
+- `public/ogp.png` は OGP 用の 1200 × 630 px 画像です。
+- `print/card.svg` は 91 × 55 mm の名刺単体です。`print/card.png` はプレビューです。
+- `print/a4.pdf` は A4 縦の片面10面付けです。印刷時は実際のサイズ（100%）を選択してください。
+
+生成時に文字・牌・QR の配置、PDF の用紙寸法と裁断位置、OGP と PDF 全10面の QR のリンク先を検証します。
