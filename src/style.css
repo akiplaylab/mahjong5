@@ -424,6 +424,21 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   text-shadow: 0 .035em .07em #10251e;
   animation: cut-in-text var(--cut-duration) var(--cut-delay) linear both;
 }
+[data-stage="mangan"] .win-cut-in-text {
+  box-shadow: inset 0 0 0 2px #d7dfe7;
+}
+[data-stage="haneman"] .win-cut-in-text {
+  box-shadow: inset 0 0 0 2px #48e5af, 0 0 8px #48e5af80;
+}
+[data-stage="baiman"] .win-cut-in-text {
+  box-shadow: inset 0 0 0 3px #c49aff, 0 0 16px #bc80ffb3;
+}
+[data-stage="sanbaiman"] .win-cut-in-text {
+  box-shadow: inset 0 0 0 3px #ffc1ad, 0 0 24px #ff9c92d9;
+}
+:is([data-stage="tenhou"], [data-stage="chinroutou"], [data-stage="double-yakuman"]) .win-cut-in-text {
+  box-shadow: inset 0 0 0 4px #ffda66, 0 0 12px #ffda66, 0 0 32px #ffb829e6;
+}
 #win-cut-in-title {
   display: block;
   color: var(--cut-highlight);
