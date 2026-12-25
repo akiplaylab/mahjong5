@@ -1441,6 +1441,108 @@ const winCases = [
   { tiles: [0, 1, 2, 32, 33], yaku: '天和 ・ 清老頭', stage: 'tenhou', title: '役満', width: 320, height: 568, firstDraw: true },
 ]
 
+test('和了画像をオフラインで保存し、牌種変更と再プレイを反映する', () => fresh(async (context, page) => {
+  await useWalls(context, [winCases.at(-1).tiles, [0, 4, 8, 12, 16, 13]])
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(origin + production)
+  await waitStatus(page)
+  await context.setOffline(true)
+  await page.reload()
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
+  const share = page.locator('#share')
+  assert.ok(await share.isHidden())
+  await page.click('#play')
+  const save = async () => {
+    const pending = page.waitForEvent('download')
+    await share.click()
+    const download = await pending
+    const png = await readFile(await download.path())
+    assert.equal(png.readUInt32BE(16), 1200)
+    assert.equal(png.readUInt32BE(20), 630)
+    return png
+  }
+  const first = await save()
+  const again = await page.locator('#again').boundingBox()
+  const icon = await share.boundingBox()
+  assert.ok(icon.x >= again.x + again.width && icon.x + icon.width <= 320)
+  await page.click('#open-settings')
+  await page.getByRole('radio', { name: '筒子' }).check()
+  await page.keyboard.press('Escape')
+  assert.notDeepEqual(await save(), first)
+  await page.click('#again')
+  assert.ok(await share.isHidden())
+  await page.locator('#hand button.drawn').click()
+  assert.match(await page.locator('#result-detail').textContent(), /翻/)
+  assert.notDeepEqual(await save(), first)
+  await page.click('#back')
+  assert.ok(await share.isHidden())
+}))
+
+test('共有成功・キャンセル・保存と GA4 の送信条件を確認する', () => fresh(async (context, page) => {
+  process.env.VITE_GA_MEASUREMENT_ID = 'G-MOCK137'
+  let bundle, previewBundle
+  try {
+    bundle = await files('production')
+    previewBundle = await files('pages-test')
+  } finally {
+    delete process.env.VITE_GA_MEASUREMENT_ID
+  }
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.hostname === 'www.googletagmanager.com') {
+      return route.fulfill({ contentType: 'text/javascript', body: 'window.loaded = true' })
+    }
+    const isPreview = url.pathname.startsWith(preview)
+    const path = url.pathname.slice((isPreview ? preview : production).length) || 'index.html'
+    const body = (isPreview ? previewBundle : bundle).get(path)
+    return route.fulfill({ contentType: contentTypes[path.split('.').at(-1)], body })
+  })
+  await useWalls(context, [winCases.at(-1).tiles, winCases.at(-1).tiles])
+  await page.goto('https://akiplaylab.github.io' + production)
+  await page.waitForFunction(() => window.loaded)
+  const mockShare = () => page.evaluate(() => {
+    window.online = true
+    Object.defineProperties(navigator, {
+      onLine: { get: () => window.online },
+      canShare: { value: ({ files }) => files[0].type === 'image/png' && !window.save },
+      share: { value: async () => {
+        if (window.cancel) throw new DOMException('', 'AbortError')
+      } },
+    })
+  })
+  await mockShare()
+  await page.click('#play')
+  const click = () => page.click('#share')
+  await click()
+  await page.evaluate(() => { window.cancel = true })
+  await click()
+  await page.evaluate(() => { window.save = true })
+  const pending = page.waitForEvent('download')
+  await click()
+  await pending
+  await page.evaluate(() => { window.save = window.cancel = window.online = false })
+  await click()
+  await page.evaluate(() => { window.online = true })
+  await page.click('#open-settings')
+  await page.locator('#analytics input[value="false"]').check()
+  await page.keyboard.press('Escape')
+  await click()
+  const events = await page.evaluate(() => window.dataLayer.filter(entry =>
+    ['share_click', 'share', 'save_image'].includes(entry[1])).map(entry => [entry[1], entry[2]]))
+  assert.deepEqual(events.map(([name]) => name), ['share_click', 'share', 'share_click', 'share_click', 'save_image'])
+  for (const [name, params] of events) {
+    assert.deepEqual(params, {
+      content_type: 'mahjong5', hand_size: 5, celebration: 'tenhou', han: '役満',
+      yaku: '天和 ・ 清老頭', send_to: 'G-MOCK137', ...(name === 'share' && { method: 'web_share' }),
+    })
+  }
+  await page.goto('https://akiplaylab.github.io' + preview)
+  await mockShare()
+  await page.click('#play')
+  await click()
+  assert.deepEqual(await page.evaluate(() => window.dataLayer ?? []), [])
+}))
+
 test('和了区分・役満・音量エンベロープと動きを減らす設定を画面幅ごとに確認する', () => fresh(async (context, page) => {
   await useWalls(context, winCases.map(({ tiles, firstDraw }) =>
     firstDraw ? tiles : [...tiles.slice(0, 4), 28, tiles[4]]), true)
@@ -1453,6 +1555,7 @@ test('和了区分・役満・音量エンベロープと動きを減らす設�
     const firstWinTone = firstDraw ? beforePlay : await page.evaluate(() => window.toneSchedules.length)
     if (!firstDraw) await page.locator('#hand button.drawn').click()
     assert.equal(await page.locator('#status').textContent(), 'ツモ！')
+    await page.waitForSelector('#share:enabled')
     assert.equal(await page.locator('#player').getAttribute('data-celebration'), stage)
     assert.equal(await page.locator('#result-title').textContent(), title)
     assert.equal(await page.locator('#result-detail').textContent(),
@@ -2213,7 +2316,8 @@ test('11 枚をオフラインで遊び、各枚数の設定・記録と全画�
   await fit(['.top', '#discards .tile', '#hand .tile', '#accept-win'])
   await page.click('#accept-win')
   assert.match(await page.locator('#result-detail').textContent(), /9 翻.*対々和.*三暗刻/)
-  await fit(['.top', '#hand .tile', '#again'])
+  await page.waitForSelector('#share:enabled')
+  await fit(['.top', '#hand .tile', '#again', '#share'])
   await page.click('#back')
   await page.click('#play')
   await page.click('#accept-win')

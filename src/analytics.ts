@@ -1,5 +1,6 @@
 import { createAnalytics } from '@akiplaylab/web-common/analytics'
 import { read } from './storage'
+import type { WinResult } from './game'
 
 export const analyticsSettingKey = 'analytics'
 
@@ -26,4 +27,16 @@ export function setAnalyticsEnabled(enabled: boolean) {
 
 export function trackRound(event: 'round_start' | 'round_end') {
   analytics.track(event)
+}
+
+export function trackShare(event: 'share_click' | 'share' | 'save_image', size: number, win: WinResult) {
+  if (!isPublicDeployment || !navigator.onLine || !readAnalyticsEnabled()) return
+  analytics.track(event, {
+    content_type: 'mahjong5',
+    hand_size: size,
+    celebration: String(win.celebration),
+    han: win.han ?? '役満',
+    yaku: win.yaku.join(' ・ '),
+    ...(event === 'share' && { method: 'web_share' }),
+  })
 }

@@ -425,19 +425,24 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   animation: cut-in-text var(--cut-duration) var(--cut-delay) linear both;
 }
 [data-stage="mangan"] .win-cut-in-text {
-  box-shadow: inset 0 0 0 2px #d7dfe7;
+  --cut-border: #d7dfe7;
+  box-shadow: inset 0 0 0 2px var(--cut-border);
 }
 [data-stage="haneman"] .win-cut-in-text {
-  box-shadow: inset 0 0 0 2px #48e5af, 0 0 8px #48e5af80;
+  --cut-border: #48e5af;
+  box-shadow: inset 0 0 0 2px var(--cut-border), 0 0 8px #48e5af80;
 }
 [data-stage="baiman"] .win-cut-in-text {
-  box-shadow: inset 0 0 0 3px #c49aff, 0 0 16px #bc80ffb3;
+  --cut-border: #c49aff;
+  box-shadow: inset 0 0 0 3px var(--cut-border), 0 0 16px #bc80ffb3;
 }
 [data-stage="sanbaiman"] .win-cut-in-text {
-  box-shadow: inset 0 0 0 3px #ffc1ad, 0 0 24px #ff9c92d9;
+  --cut-border: #ffc1ad;
+  box-shadow: inset 0 0 0 3px var(--cut-border), 0 0 24px #ff9c92d9;
 }
 :is([data-stage="tenhou"], [data-stage="chinroutou"], [data-stage="double-yakuman"]) .win-cut-in-text {
-  box-shadow: inset 0 0 0 4px #ffda66, 0 0 12px #ffda66, 0 0 32px #ffb829e6;
+  --cut-border: #ffda66;
+  box-shadow: inset 0 0 0 4px var(--cut-border), 0 0 12px #ffda66, 0 0 32px #ffb829e6;
 }
 #win-cut-in-title {
   display: block;
@@ -543,7 +548,15 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   font-weight: 750;
 }
 .primary-button:hover { background: #e6f1e9; }
-.player .primary-button { grid-row: 3; justify-self: center; margin: 0; }
+.player .primary-button { grid-area: 3 / 1; justify-self: center; margin: 0; }
+#share {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  transform: translateX(calc(2em + 57px));
+}
+#share:disabled { opacity: .65; }
 .flight { position: fixed; z-index: 5; pointer-events: none; transform-origin: top left; }
 @keyframes arrive {
   from { opacity: .25; translate: 13px -12px; }
@@ -605,7 +618,6 @@ body:has(.table[data-hand-size="11"]) { grid-template-columns: minmax(0, 1fr); }
   }
   .round-status { justify-content: center; }
   .legend { justify-self: start; gap: 8px; }
-  .player .primary-button { grid-area: 3 / 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

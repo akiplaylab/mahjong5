@@ -1,4 +1,5 @@
 import './style.css'
+import { createShare } from './share'
 import { analyticsSettingKey, readAnalyticsEnabled, setAnalyticsEnabled, trackRound } from './analytics'
 import { selectWinProfile, winCutInDuration } from './celebration'
 import { createAudio } from './audio'
@@ -9,6 +10,7 @@ import { read, save, storageKey } from './storage'
 
 const table = document.querySelector<HTMLElement>('.table')!
 const hand = document.querySelector<HTMLDivElement>('#hand')!
+const share = createShare(hand)
 const discards = document.querySelector<HTMLDivElement>('#discards')!
 const remaining = document.querySelector('#remaining')!
 const wins = document.querySelector('#wins')!
@@ -309,7 +311,10 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
   acceptButton.hidden = !round.winCandidate
   renderHand(round, newGroups)
   const profile = win ? selectWinProfile(win) : undefined
-  if (profile) showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay)
+  if (win && profile) {
+    showWinCutIn(profile, title, (title === '役満' ? yaku : han).join(' ・ '), delay)
+    void share.prepare(win, profile, title, details.join(' ・ '))
+  }
 
   if (!soundOn) return
   if (drew && round.drawn) play(generation, 'draw', delay)
@@ -324,6 +329,7 @@ function showRound(round: Round, previousGroups: Map<string, Group>, delay: numb
 }
 
 function clearRound() {
+  share.clear()
   round = undefined
   updateRoundSettings()
   for (const [flight, cleanup] of discardFlights) {
@@ -505,6 +511,9 @@ renderSetting('tile-suit', tileSuits, tileSuit, suit => {
     updateTileFace(face, face.querySelector('img')!, Number(face.dataset.rank))
   }
   renderHomeTiles()
+  if (round?.win) {
+    void share.prepare(round.win, selectWinProfile(round.win), resultTitle.textContent!, resultDetail.textContent!)
+  }
 })
 const autoWinField = document.querySelector<HTMLFieldSetElement>('#auto-win-field')!
 const selectAutoWin = renderSetting('auto-win', [true, false], autoWin, enabled => enabled ? 'ON' : 'OFF', enabled => {
