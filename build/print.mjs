@@ -22,9 +22,9 @@ for (let y = 0; y < qr.size; y++) {
 }
 
 function design(width, height, labels, hand, code) {
-  const words = ['Mahjong5', '5枚から遊ぶ麻雀', '遊ぶほど、麻雀が見えてくる。']
+  const words = ['Mahjong5', '5枚から遊ぶ麻雀']
   const text = labels.map(([x,y,size], i) =>
-    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${i === 2 ? 400 : 700}">${words[i]}</text>`)
+    `<text x="${x}" y="${y}" font-size="${size}">${words[i]}</text>`)
   const [center, top, h, gap] = hand
   const w = h * 66 / 90
   const images = tiles.map((data,i) =>
@@ -32,14 +32,14 @@ function design(width, height, labels, hand, code) {
   const [x,y,size] = code
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <rect width="100%" height="100%" fill="white"/>
-<g fill="#064B27" text-anchor="middle" font-family='${font}'>${text.join('\n')}</g>
+<g fill="#064B27" text-anchor="middle" font-family='${font}' font-weight="700">${text.join('\n')}</g>
 ${images.join('\n')}
 <svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><path d="${modules}"/></svg>
 </svg>`
 }
 
-const ogp = design(1200,630,[[600,134,104],[600,222,50],[534,552,38]], [556,264,208,4], [964,402,192])
-const card = design(546,330,[[273,67,48],[273,110,25],[200,265,19]], [273,123,63,4], [402,192,120])
+const ogp = design(1200,630,[[600,134,104],[600,222,50]], [556,264,208,4], [964,402,192])
+const card = design(546,330,[[273,67,48],[273,110,25]], [273,123,63,4], [402,192,120])
   .replace('width="546" height="330"', 'width="91mm" height="55mm"')
 const marks = [14,105,196].map(x => `M${x} 6v4 M${x} 287v4`)
 for (let y = 11; y <= 286; y += 55) marks.push(`M9 ${y}h4 M197 ${y}h4`)
